@@ -1,0 +1,294 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+
+export interface PersonaOption {
+  id: string;
+  label: string;
+  role: string;
+}
+
+export const PERSONAS: PersonaOption[] = [
+  { id: "ret-hebbal-hosp", label: "Hebbal Hospital Pharmacy", role: "Retailer · Institutional" },
+  { id: "ret-yelahanka", label: "Yelahanka Chemist", role: "Retailer · Chemist" },
+  { id: "fac-a", label: "Facility A", role: "Worked Example · Hospital" },
+  { id: "whs-central-1", label: "Central Belt Wholesaler 1", role: "Wholesaler" },
+  { id: "stk-north", label: "North Bangalore Stockist", role: "Stockist" },
+  { id: "analyst", label: "Platform Analyst", role: "Aggregated View" },
+];
+
+const SIDEBAR_GROUPS = [
+  {
+    group: "Overview",
+    items: [{ href: "/command-center", label: "Command Center" }],
+  },
+  {
+    group: "Intelligence",
+    items: [
+      { href: "/stockout", label: "Predictive Stockout Intelligence" },
+      { href: "/expiry", label: "Medicine Expiry Intelligence" },
+      { href: "/transfers", label: "Smart Resource Redistribution" },
+      { href: "/procurement", label: "Intelligent Procurement Planning" },
+    ],
+  },
+  {
+    group: "Operations",
+    items: [{ href: "/emergency", label: "Emergency Search & Holds" }],
+  },
+  {
+    group: "Analysis",
+    items: [{ href: "/trends", label: "Trends & Reports" }],
+  },
+];
+
+export function AppShell({
+  currentViewerId,
+  children,
+}: {
+  currentViewerId: string;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [viewer, setViewer] = useState(currentViewerId);
+  const [quickQuery, setQuickQuery] = useState("");
+
+  const isLanding = pathname === "/";
+  const activePersona = PERSONAS.find((p) => p.id === viewer) ?? PERSONAS[0];
+
+  const handlePersonaChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const next = e.target.value;
+    setViewer(next);
+    document.cookie = `medsurge_viewer=${encodeURIComponent(next)}; path=/; max-age=86400`;
+    router.refresh();
+  };
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickQuery.trim()) return;
+    router.push(`/emergency?q=${encodeURIComponent(quickQuery.trim())}`);
+  };
+
+  return (
+    <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)]">
+      {/* 56px Top Bar */}
+      <header className="sticky top-0 z-40 border-b border-[var(--rule)] bg-[var(--surface)]">
+        <div
+          style={{ height: "56px" }}
+          className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6"
+        >
+          <div className="flex items-center gap-4">
+            <Link
+              href="/"
+              className="flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight text-[var(--ink)]"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+                className="text-[var(--ink)]"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
+                <path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              <span>MedSurge</span>
+            </Link>
+
+            {isLanding && (
+              <nav aria-label="Landing navigation" className="hidden xl:flex items-center gap-3 pl-2">
+                <Link prefetch href="/command-center" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Command Center
+                </Link>
+                <Link prefetch href="/stockout" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Predictive Stockout Intelligence
+                </Link>
+                <Link prefetch href="/expiry" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Medicine Expiry Intelligence
+                </Link>
+                <Link prefetch href="/transfers" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Smart Resource Redistribution
+                </Link>
+                <Link prefetch href="/procurement" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Intelligent Procurement Planning
+                </Link>
+                <Link prefetch href="/emergency" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Emergency Search &amp; Holds
+                </Link>
+                <Link prefetch href="/trends" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                  Trends &amp; Reports
+                </Link>
+              </nav>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3">
+            {!isLanding && (
+              <form onSubmit={handleGlobalSearch} className="hidden md:block">
+                <label htmlFor="global-search" className="sr-only">
+                  Global medicine search
+                </label>
+                <input
+                  id="global-search"
+                  type="search"
+                  value={quickQuery}
+                  onChange={(e) => setQuickQuery(e.target.value)}
+                  placeholder="Search salt or brand..."
+                  style={{ borderRadius: "var(--r-md)" }}
+                  className="h-8 w-52 border border-[var(--rule)] bg-[var(--sunken)] px-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+                />
+              </form>
+            )}
+
+            {/* Persona switcher with clean min-width & secondary tier label */}
+            {!isLanding && (
+              <div className="flex flex-col">
+                <label htmlFor="persona-switcher" className="sr-only">
+                  Switch viewing persona
+                </label>
+                <select
+                  id="persona-switcher"
+                  aria-label="Switch viewing persona"
+                  title={`${activePersona.label} (${activePersona.role})`}
+                  value={viewer}
+                  onChange={handlePersonaChange}
+                  style={{ borderRadius: "var(--r-md)" }}
+                  className="h-7 w-[140px] sm:w-auto sm:min-w-[230px] border border-[var(--rule)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--ink)]"
+                >
+                  {PERSONAS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="hidden sm:block pl-0.5 text-[11px] leading-tight text-[var(--ink-3)]">
+                  {activePersona.role}
+                </span>
+              </div>
+            )}
+
+            <Link
+              href="/emergency"
+              style={{ borderRadius: "var(--r-md)" }}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-[var(--critical-rule)] bg-[var(--critical-bg)] px-3 text-xs font-medium text-[var(--critical)] hover:bg-[var(--hover)]"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Emergency</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* 28px Synthetic-data strip directly beneath top bar with safe horizontal padding */}
+        <div
+          role="status"
+          style={{ minHeight: "28px", paddingInline: "var(--s-6)" }}
+          className="border-t border-[var(--warning-rule)] bg-[var(--warning-bg)] py-1 text-[11px] font-medium text-[var(--warning)]"
+        >
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <span>Synthetic data — Bangalore prototype · No real patient, prescriber, or commercial records</span>
+            <span className="font-mono-fig pr-1 text-[var(--warning)]">
+              Ref: 2026-12-09
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {isLanding ? (
+        <main
+          id="main-content"
+          style={{ maxWidth: "1200px", paddingInline: "var(--s-6)" }}
+          className="mx-auto"
+        >
+          {children}
+        </main>
+      ) : (
+        <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row">
+          {/* 224px Fixed Left Sidebar on Desktop */}
+          <aside
+            aria-label="Application sidebar"
+            style={{ padding: "var(--s-4) var(--s-3)" }}
+            className="hidden lg:block w-56 shrink-0 border-r border-[var(--rule)] bg-[var(--surface)] min-h-[calc(100vh-85px)]"
+          >
+            <nav className="space-y-5">
+              {SIDEBAR_GROUPS.map((g) => (
+                <div key={g.group} className="space-y-1">
+                  <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                    {g.group}
+                  </div>
+                  {g.items.map((item) => {
+                    const active = pathname === item.href;
+                    return (
+                      <Link
+                        key={item.href}
+                        prefetch
+                        href={item.href}
+                        style={{
+                          borderRadius: "var(--r-sm)",
+                          borderLeft: active
+                            ? "2px solid var(--ink)"
+                            : "2px solid transparent",
+                        }}
+                        className={`block px-2.5 py-2 text-xs transition-colors ${
+                          active
+                            ? "bg-[var(--sunken)] font-semibold text-[var(--ink)]"
+                            : "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        {item.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))}
+            </nav>
+          </aside>
+
+          {/* Compact mobile/tablet nav */}
+          <nav
+            aria-label="Mobile navigation"
+            style={{ paddingInline: "var(--s-4)" }}
+            className="flex lg:hidden items-center gap-2 overflow-x-auto border-b border-[var(--rule)] bg-[var(--surface)] py-2"
+          >
+            {SIDEBAR_GROUPS.flatMap((g) => g.items).map((item) => {
+              const active = pathname === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  style={{ borderRadius: "var(--r-sm)" }}
+                  className={`shrink-0 px-2.5 py-1 text-xs ${
+                    active
+                      ? "bg-[var(--ink)] font-medium text-[var(--paper)]"
+                      : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Main Content */}
+          <main
+            id="main-content"
+            style={{ padding: "var(--s-6)" }}
+            className="min-w-0 flex-1"
+          >
+            {children}
+          </main>
+        </div>
+      )}
+    </div>
+  );
+}

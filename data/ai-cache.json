@@ -1,0 +1,8 @@
+{
+  "5fa98cc29367e08b": "Human Mixtard 40IU at Hebbal Hospital Pharmacy is down to 4 days of cover with a 82% stockout probability (8 expected shortfall units), driven by late ordering.",
+  "b9accde5e7cca560": "Transfer 11 units from North Bangalore Stockist (1.14 km, 5 min ETA) to cut stockout risk from 82% to 10%.",
+  "cc62f93a987ff9e6": "Medicine X at Facility A is down to 4 days of cover with a 80% stockout probability (5 expected shortfall units), driven by late ordering.",
+  "daa56710b2f67da0": "Transfer 10 units from Facility B (4.7 km, 22 min ETA) to cut stockout risk from 80% to 10%.",
+  "36401a10b9399dbe": "Dolo 650 at Whitefield Trauma Pharmacy is down to 9 days of cover with a 0% stockout probability (0 expected shortfall units), driven by under forecast.",
+  "68cd9176338c5cae": "Place procurement order for 63 units (ROP 78 units, service level 95%)."
+}

@@ -1,0 +1,91 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { GoogleGenAI } from "@google/genai";
+
+export type AiSource = "cache" | "gemini" | "template";
+
+export interface AiPhraseResult {
+  text: string;
+  source: AiSource;
+}
+
+let cacheMap: Record<string, string> | null = null;
+
+function loadCache(): Record<string, string> {
+  if (cacheMap) return cacheMap;
+  const cachePath = path.join(process.cwd(), "data", "ai-cache.json");
+  if (fs.existsSync(cachePath)) {
+    try {
+      cacheMap = JSON.parse(fs.readFileSync(cachePath, "utf-8")) as Record<string, string>;
+      return cacheMap;
+    } catch {
+      cacheMap = {};
+      return cacheMap;
+    }
+  }
+  cacheMap = {};
+  return cacheMap;
+}
+
+export function hashFactBlock(kind: string, facts: unknown): string {
+  return crypto
+    .createHash("sha256")
+    .update(`${kind}:${JSON.stringify(facts)}`)
+    .digest("hex")
+    .slice(0, 16);
+}
+
+/**
+ * Extracts all numeric tokens from text and verifies every one appears in the
+ * serialised fact block. Prevents the LLM from inventing or altering any number.
+ */
+export function validateNumericTokens(text: string, facts: unknown): boolean {
+  const factNums = new Set(
+    (JSON.stringify(facts).match(/\d+(?:\.\d+)?/g) ?? []).map((n) => String(Number(n)))
+  );
+  const textNums = text.match(/\d+(?:\.\d+)?/g) ?? [];
+  for (const raw of textNums) {
+    const norm = String(Number(raw));
+    if (!factNums.has(norm)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export async function phraseFromFacts(
+  kind: string,
+  facts: Record<string, unknown>,
+  templateText: string
+): Promise<AiPhraseResult> {
+  const key = hashFactBlock(kind, facts);
+  const cache = loadCache();
+  if (cache[key]) {
+    return { text: cache[key], source: "cache" };
+  }
+
+  const apiKey = process.env.GOOGLE_AI_STUDIO_API_KEY;
+  if (apiKey && apiKey.trim().length > 0) {
+    try {
+      const ai = new GoogleGenAI({ apiKey });
+      const res = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: `Facts JSON:\n${JSON.stringify(facts)}`,
+        config: {
+          temperature: 0,
+          systemInstruction:
+            "You are a clinical supply-chain phrasing assistant. Phrase ONLY the supplied facts in at most two concise sentences. Do NOT add advice, outside knowledge, or any number not present in the Facts JSON.",
+        },
+      });
+      const candidate = res.text?.trim();
+      if (candidate && validateNumericTokens(candidate, facts)) {
+        return { text: candidate, source: "gemini" };
+      }
+    } catch {
+      // Fall back to deterministic template on any API or validation failure
+    }
+  }
+
+  return { text: templateText, source: "template" };
+}

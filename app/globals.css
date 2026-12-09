@@ -1,0 +1,201 @@
+@import "tailwindcss";
+
+:root {
+  /* Surfaces — Adyen-inspired crisp white & cool alabaster */
+  --paper:        #F7F8FA;
+  --surface:      #FFFFFF;
+  --sunken:       #F3F5F8;
+  --hover:        #EEF1F5;
+  --active:       #E5E9F0;
+
+  /* Borders */
+  --rule-subtle:  #EAECF0;
+  --rule:         #D0D5DD;
+  --rule-strong:  #98A2B3;
+
+  /* Ink — Deep Adyen Navy-Slate */
+  --ink:          #00112C;
+  --ink-2:        #475467;
+  --ink-3:        #667085;
+  --ink-4:        #98A2B3;
+
+  /* Brand & Live Operational Accent (Adyen Emerald, AA-safe on white) */
+  --brand:        #05853A;
+  --brand-bg:     #ECFDF3;
+  --brand-rule:   #ABEFC6;
+
+  /* Semantic Risk Tokens */
+  --critical:          #D92D20;
+  --critical-bg:       #FEF3F2;
+  --critical-rule:     #FECDCA;
+  --critical-fill:     #FEE4E2;
+  --critical-fill-max: #FECDCA;
+
+  --warning:           #B54708;
+  --warning-bg:        #FFFAEB;
+  --warning-rule:      #FEDF89;
+  --warning-fill:      #FEF0C7;
+
+  --healthy:           #067647;
+  --healthy-bg:        #ECFDF3;
+  --healthy-rule:      #ABEFC6;
+  --healthy-fill:      #D1FADF;
+  --ample-fill:        #F3F5F8;
+
+  /* Focus */
+  --focus:        #1570EF;
+
+  /* Radii */
+  --r-sm:   4px;
+  --r-md:   6px;
+  --r-lg:   10px;
+  --r-pill: 999px;
+
+  /* Space */
+  --s-1:  4px;
+  --s-2:  8px;
+  --s-3:  12px;
+  --s-4:  16px;
+  --s-6:  24px;
+  --s-8:  32px;
+  --s-12: 48px;
+  --s-16: 64px;
+
+  --shadow-card:    0 1px 2px rgba(0, 17, 44, 0.04);
+  --shadow-overlay: 0 12px 32px rgba(0, 17, 44, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  margin: 0;
+  padding: 0;
+}
+
+.font-mono-fig {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.type-display {
+  font-size: 52px;
+  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+
+@media (max-width: 640px) {
+  .type-display {
+    font-size: 34px;
+  }
+}
+
+.type-h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.type-h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+
+.type-h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--ink);
+}
+
+.type-body {
+  font-size: 15px;
+  line-height: 1.65;
+  font-weight: 400;
+  color: var(--ink-2);
+  max-width: 66ch;
+}
+
+.type-small {
+  font-size: 13px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+.type-metric {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 32px;
+  line-height: 1.05;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.type-metric-sm {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.type-label {
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.prose-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-underline-offset: 3px;
+}
+.prose-link:hover {
+  text-decoration-color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.section-rule {
+  border-top: 1px solid var(--rule-subtle);
+  padding-top: var(--s-12);
+  margin-top: var(--s-12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

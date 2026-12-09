@@ -1,0 +1,12 @@
+node_modules/
+.next/
+medsurge.db
+medsurge.db-wal
+medsurge.db-shm
+.env.local
+test-results/
+playwright-report/
+*.png
+*.jpg
+*.jpeg
+.DS_Store
