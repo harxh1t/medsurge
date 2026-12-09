@@ -1,13 +1,7 @@
 # MedSurge: Predictive Medicine Stockout & Smart Redistribution Decision Layer
 
-[![Next.js 15](https://img.shields.io/badge/Next.js-15%20App%20Router-black.svg)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/)
-[![SQLite](https://img.shields.io/badge/Database-node%3Asqlite-003B57.svg)](https://nodejs.org/api/sqlite.html)
-[![Vitest: 23 Passed](https://img.shields.io/badge/tests-23%20passed%20(100%25)-brightgreen.svg)]()
-[![Playwright: 9 Passed](https://img.shields.io/badge/E2E-9%2F9%20routes%20passing-brightgreen.svg)]()
-[![AI: Gemini](https://img.shields.io/badge/AI-Gemini%20(%40google%2Fgenai)-4285F4.svg)](https://ai.google.dev/)
-
-<p align="center"><img src="https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white" alt="Next.js"> <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript"> <img src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS"> <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite"> <img src="https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white" alt="Vitest"> <img src="https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white" alt="Playwright"></p>
+[![Next.js 15](https://img.shields.io/badge/Next.js-15%20App%20Router-black.svg)](https://nextjs.org/) [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/) [![SQLite](https://img.shields.io/badge/Database-node%3Asqlite-003B57.svg)](https://nodejs.org/api/sqlite.html) [![Vitest: 23 Passed](https://img.shields.io/badge/tests-23%20passed%20(100%25)-brightgreen.svg)]() [![Playwright: 9 Passed](https://img.shields.io/badge/E2E-9%2F9%20routes%20passing-brightgreen.svg)]() [![AI: Gemini](https://img.shields.io/badge/AI-Gemini%20(%40google%2Fgenai)-4285F4.svg)](https://ai.google.dev/)
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
 
 **MedSurge** is an AI-assisted clinical supply-chain decision layer built to predict medicine stockouts before shelves empty and redistribute existing surplus across pharmacies, wholesalers, stockists, CNFs, and manufacturers to stop them.
 
