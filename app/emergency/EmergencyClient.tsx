@@ -170,7 +170,7 @@ export function EmergencyClient({
           <h1 className="type-h1 mt-0.5">Emergency Search &amp; Holds</h1>
         </div>
 
-        <div className="flex items-center gap-2" role="group" aria-label="Search ranking mode">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Search ranking mode">
           <Chip active={mode === "normal"} onClick={() => setMode("normal")}>
             Normal Mode (TOPSIS)
           </Chip>

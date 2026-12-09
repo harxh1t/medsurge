@@ -73,11 +73,11 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)]">
-      {/* 56px Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-[var(--rule)] bg-[var(--surface)]">
+      {/* 52px Top Bar — Linear/Notion hairline header */}
+      <header className="sticky top-0 z-40 border-b border-[var(--rule-subtle)] bg-[var(--surface)]/95 backdrop-blur-sm">
         <div
-          style={{ height: "56px" }}
-          className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6"
+          style={{ height: "52px" }}
+          className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6"
         >
           <div className="flex items-center gap-4">
             <Link
@@ -85,47 +85,52 @@ export function AppShell({
               className="flex shrink-0 items-center gap-2 text-base font-semibold tracking-tight text-[var(--ink)]"
             >
               <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
+                width="20"
+                height="20"
+                viewBox="0 0 20 20"
                 fill="none"
                 aria-hidden="true"
                 className="text-[var(--ink)]"
               >
-                <rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" strokeWidth="2" />
-                <path d="M12 7v10M7 12h10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="10" cy="10" r="8.5" stroke="currentColor" strokeWidth="1.5" />
+                <path
+                  d="M4.5 12.5L12.5 4.5M6.5 15L15 6.5M9.5 16.5L16.5 9.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
               </svg>
               <span>MedSurge</span>
             </Link>
 
             {isLanding && (
-              <nav aria-label="Landing navigation" className="hidden xl:flex items-center gap-3 pl-2">
-                <Link prefetch href="/command-center" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+              <nav aria-label="Landing navigation" className="hidden xl:flex items-center gap-2 pl-1">
+                <Link prefetch href="/command-center" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Command Center
                 </Link>
-                <Link prefetch href="/stockout" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                <Link prefetch href="/stockout" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Predictive Stockout Intelligence
                 </Link>
-                <Link prefetch href="/expiry" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                <Link prefetch href="/expiry" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Medicine Expiry Intelligence
                 </Link>
-                <Link prefetch href="/transfers" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                <Link prefetch href="/transfers" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Smart Resource Redistribution
                 </Link>
-                <Link prefetch href="/procurement" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                <Link prefetch href="/procurement" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Intelligent Procurement Planning
                 </Link>
-                <Link prefetch href="/emergency" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                <Link prefetch href="/emergency" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Emergency Search &amp; Holds
                 </Link>
-                <Link prefetch href="/trends" className="whitespace-nowrap text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
+                <Link prefetch href="/trends" className="whitespace-nowrap text-[12px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]">
                   Trends &amp; Reports
                 </Link>
               </nav>
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {!isLanding && (
               <form onSubmit={handleGlobalSearch} className="hidden md:block">
                 <label htmlFor="global-search" className="sr-only">
@@ -156,7 +161,7 @@ export function AppShell({
                   value={viewer}
                   onChange={handlePersonaChange}
                   style={{ borderRadius: "var(--r-md)" }}
-                  className="h-7 w-[140px] sm:w-auto sm:min-w-[230px] border border-[var(--rule)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--ink)]"
+                  className="h-7 w-[112px] min-w-0 sm:w-auto sm:min-w-[230px] border border-[var(--rule)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--ink)]"
                 >
                   {PERSONAS.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -193,11 +198,11 @@ export function AppShell({
         <div
           role="status"
           style={{ minHeight: "28px", paddingInline: "var(--s-6)" }}
-          className="border-t border-[var(--warning-rule)] bg-[var(--warning-bg)] py-1 text-[11px] font-medium text-[var(--warning)]"
+          className="border-t border-[var(--rule-subtle)] bg-[var(--sunken)] py-1 text-[11px] font-medium text-[var(--ink-2)]"
         >
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <span>Synthetic data — Bangalore prototype · No real patient, prescriber, or commercial records</span>
-            <span className="font-mono-fig pr-1 text-[var(--warning)]">
+            <span className="font-mono-fig pr-1 text-[var(--ink-3)]">
               Ref: 2026-12-09
             </span>
           </div>
@@ -214,16 +219,16 @@ export function AppShell({
         </main>
       ) : (
         <div className="mx-auto flex max-w-[1440px] flex-col lg:flex-row">
-          {/* 224px Fixed Left Sidebar on Desktop */}
+          {/* 224px Fixed Left Sidebar on Desktop — Notion Light (#F7F7F5) + Linear active pill */}
           <aside
             aria-label="Application sidebar"
             style={{ padding: "var(--s-4) var(--s-3)" }}
-            className="hidden lg:block w-56 shrink-0 border-r border-[var(--rule)] bg-[var(--surface)] min-h-[calc(100vh-85px)]"
+            className="hidden lg:block w-56 shrink-0 border-r border-[var(--rule-subtle)] bg-[var(--sunken)] min-h-[calc(100vh-81px)]"
           >
             <nav className="space-y-5">
               {SIDEBAR_GROUPS.map((g) => (
-                <div key={g.group} className="space-y-1">
-                  <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-3)]">
+                <div key={g.group} className="space-y-0.5">
+                  <div className="px-2.5 pb-1.5 text-[11px] font-medium tracking-wide text-[var(--ink-3)]">
                     {g.group}
                   </div>
                   {g.items.map((item) => {
@@ -233,19 +238,20 @@ export function AppShell({
                         key={item.href}
                         prefetch
                         href={item.href}
-                        style={{
-                          borderRadius: "var(--r-sm)",
-                          borderLeft: active
-                            ? "2px solid var(--ink)"
-                            : "2px solid transparent",
-                        }}
-                        className={`block px-2.5 py-2 text-xs transition-colors ${
+                        style={{ borderRadius: "var(--r-md)" }}
+                        className={`flex items-center gap-2 px-2.5 py-1.5 text-xs transition-colors ${
                           active
-                            ? "bg-[var(--sunken)] font-semibold text-[var(--ink)]"
-                            : "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                            ? "border border-[var(--rule)] bg-[var(--surface)] font-medium text-[var(--ink)] shadow-[var(--shadow-card)]"
+                            : "border border-transparent text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
                         }`}
                       >
-                        {item.label}
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                            active ? "bg-[var(--ink)]" : "bg-[var(--ink-4)]"
+                          }`}
+                        />
+                        <span className="truncate">{item.label}</span>
                       </Link>
                     );
                   })}
@@ -258,7 +264,7 @@ export function AppShell({
           <nav
             aria-label="Mobile navigation"
             style={{ paddingInline: "var(--s-4)" }}
-            className="flex lg:hidden items-center gap-2 overflow-x-auto border-b border-[var(--rule)] bg-[var(--surface)] py-2"
+            className="flex lg:hidden items-center gap-2 overflow-x-auto border-b border-[var(--rule-subtle)] bg-[var(--sunken)] py-2"
           >
             {SIDEBAR_GROUPS.flatMap((g) => g.items).map((item) => {
               const active = pathname === item.href;
@@ -266,10 +272,10 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
-                  style={{ borderRadius: "var(--r-sm)" }}
+                  style={{ borderRadius: "var(--r-md)" }}
                   className={`shrink-0 px-2.5 py-1 text-xs ${
                     active
-                      ? "bg-[var(--ink)] font-medium text-[var(--paper)]"
+                      ? "bg-[var(--ink)] font-medium text-white"
                       : "text-[var(--ink-2)] hover:bg-[var(--hover)]"
                   }`}
                 >

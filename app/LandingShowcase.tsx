@@ -33,15 +33,15 @@ export function LandingShowcase() {
 
   return (
     <div
-      style={{ borderRadius: "var(--r-lg)", boxShadow: "var(--shadow-card)" }}
-      className="border border-[var(--rule)] bg-[var(--surface)]"
+      style={{ borderRadius: "var(--r-lg)", boxShadow: "var(--shadow-window)" }}
+      className="overflow-hidden border border-[var(--rule)] bg-[var(--surface)]"
     >
-      {/* Clean segmented tab bar */}
+      {/* Clean Linear/Notion segmented tab bar */}
       <div
-        style={{ padding: "var(--s-3) var(--s-4)" }}
+        style={{ padding: "var(--s-2) var(--s-4)" }}
         className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rule-subtle)] bg-[var(--sunken)]"
       >
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Live product previews">
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Live product previews">
           {TABS.map((t) => {
             const isSelected = t.key === active;
             return (
@@ -52,10 +52,10 @@ export function LandingShowcase() {
                 aria-selected={isSelected}
                 onClick={() => setActive(t.key)}
                 style={{ borderRadius: "var(--r-md)" }}
-                className={`h-8 px-3.5 text-xs font-medium transition-colors ${
+                className={`h-7 px-3 text-xs font-medium transition-colors ${
                   isSelected
-                    ? "bg-[var(--ink)] text-white"
-                    : "text-[var(--ink-2)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"
+                    ? "border border-[var(--rule)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--shadow-card)]"
+                    : "border border-transparent text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
                 }`}
               >
                 {t.label}

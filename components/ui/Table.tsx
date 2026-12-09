@@ -11,8 +11,8 @@ export function DataTable({
 }) {
   return (
     <div
-      style={{ borderRadius: "var(--r-lg)" }}
-      className="overflow-x-auto border border-[var(--rule)] bg-[var(--surface)]"
+      style={{ borderRadius: "var(--r-lg)", boxShadow: "var(--shadow-card)" }}
+      className="overflow-x-auto border border-[var(--rule-subtle)] bg-[var(--surface)]"
     >
       <table className="w-full border-collapse text-left text-xs">
         {caption && <caption className="sr-only">{caption}</caption>}

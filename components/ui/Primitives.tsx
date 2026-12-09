@@ -69,9 +69,10 @@ export function Card({
       style={{
         borderRadius: "var(--r-lg)",
         padding: "var(--s-4)",
+        boxShadow: "var(--shadow-card)",
         borderLeft: spine ? `3px solid ${spineColor[spine]}` : undefined,
       }}
-      className={`border border-[var(--rule)] bg-[var(--surface)] ${className}`}
+      className={`border border-[var(--rule-subtle)] bg-[var(--surface)] ${className}`}
     >
       {children}
     </section>
@@ -111,10 +112,11 @@ export function KpiTile({
         minHeight: "96px",
         padding: "var(--s-4)",
         borderRadius: "var(--r-lg)",
+        boxShadow: "var(--shadow-card)",
         borderLeft: `3px solid ${spineColor[risk]}`,
       }}
-      className={`group flex w-full flex-col justify-between border border-[var(--rule)] bg-[var(--surface)] text-left transition-colors ${
-        interactive ? "cursor-pointer hover:bg-[var(--hover)]" : ""
+      className={`group flex w-full flex-col justify-between border border-[var(--rule-subtle)] bg-[var(--surface)] text-left transition-colors ${
+        interactive ? "cursor-pointer hover:bg-[var(--sunken)]" : ""
       }`}
     >
       <div className="flex w-full items-center justify-between gap-2">
@@ -145,9 +147,9 @@ export function Button({
 }) {
   const variants = {
     primary:
-      "bg-[var(--ink)] text-[var(--paper)] hover:opacity-90 border-[var(--ink)] font-medium",
+      "bg-[var(--ink)] text-white hover:opacity-90 border-[var(--ink)] font-medium shadow-[0_1px_2px_rgba(15,15,15,0.08)]",
     secondary:
-      "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--hover)] border-[var(--rule)] font-medium",
+      "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--sunken)] border-[var(--rule)] font-medium shadow-[0_1px_2px_rgba(15,15,15,0.03)]",
     danger:
       "bg-[var(--critical-bg)] text-[var(--critical)] hover:bg-[var(--hover)] border-[var(--critical-rule)] font-medium",
     ghost:
