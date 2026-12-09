@@ -7,8 +7,6 @@
 
 It bridges the gap between **raw pharmacy ledger history** and **human-verified clinical action** by unifying censoring-corrected demand forecasting, residual-bootstrapped Monte Carlo risk simulation, constraint-verified lateral redistribution, atomic emergency stock holds, and guardrailed Gemini explanation briefs — all in a single TypeScript process.
 
-**Repository:** [https://github.com/harxh1t/medsurge.git](https://github.com/harxh1t/medsurge.git)
-
 <div align="center">
 
 | <b style="font-size:24px; font-family:monospace;">33</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">NETWORK NODES (5 TIERS)</span> | <b style="font-size:24px; font-family:monospace;">30 × 156</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">ITEMS × WEEKS HISTORY</span> | <b style="font-size:24px; font-family:monospace;">12</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">HAND-WRITTEN ALGORITHMS</span> | <b style="font-size:24px; font-family:monospace;">23 + 9</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">UNIT + E2E TESTS PASSING</span> |
