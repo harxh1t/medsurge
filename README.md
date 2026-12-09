@@ -1,100 +1,180 @@
-# MedSurge
+# MedSurge: Predictive Medicine Stockout & Smart Redistribution Decision Layer
 
-**MedSurge** is a predictive decision layer for Indian medicine supply chains that forecasts stockouts before shelves empty and redistributes existing surplus to stop them — with a deterministic cause, a Monte Carlo probability, and a human in the loop.
+[![Next.js 15](https://img.shields.io/badge/Next.js-15%20App%20Router-black.svg)](https://nextjs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/)
+[![SQLite](https://img.shields.io/badge/Database-node%3Asqlite-003B57.svg)](https://nodejs.org/api/sqlite.html)
+[![Vitest: 23 Passed](https://img.shields.io/badge/tests-23%20passed%20(100%25)-brightgreen.svg)]()
+[![Playwright: 9 Passed](https://img.shields.io/badge/E2E-9%2F9%20routes%20passing-brightgreen.svg)]()
+[![AI: Gemini](https://img.shields.io/badge/AI-Gemini%20(%40google%2Fgenai)-4285F4.svg)](https://ai.google.dev/)
 
-Built with **Next.js 15 (App Router)**, **TypeScript**, **SQLite (`node:sqlite`)**, **Recharts**, and **Gemini (`@google/genai`)** in a clean light-mode workspace inspired by Linear and Notion.
+<p align="center"><img src="https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white" alt="Next.js"> <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript"> <img src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS"> <img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white" alt="SQLite"> <img src="https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white" alt="Vitest"> <img src="https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white" alt="Playwright"></p>
+
+**MedSurge** is an AI-assisted clinical supply-chain decision layer built to predict medicine stockouts before shelves empty and redistribute existing surplus across pharmacies, wholesalers, stockists, CNFs, and manufacturers to stop them.
+
+It bridges the gap between **raw pharmacy ledger history** and **human-verified clinical action** by unifying censoring-corrected demand forecasting, residual-bootstrapped Monte Carlo risk simulation, constraint-verified lateral redistribution, atomic emergency stock holds, and guardrailed Gemini explanation briefs — all in a single TypeScript process.
+
+**Repository:** [https://github.com/harxh1t/medsurge.git](https://github.com/harxh1t/medsurge.git)
+
+<div align="center">
+
+| <b style="font-size:24px; font-family:monospace;">33</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">NETWORK NODES (5 TIERS)</span> | <b style="font-size:24px; font-family:monospace;">30 × 156</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">ITEMS × WEEKS HISTORY</span> | <b style="font-size:24px; font-family:monospace;">12</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">HAND-WRITTEN ALGORITHMS</span> | <b style="font-size:24px; font-family:monospace;">23 + 9</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">UNIT + E2E TESTS PASSING</span> |
+| :---: | :---: | :---: | :---: |
+
+</div>
+
+---
+
+## The Problem: Why Stockouts & Expiry Waste Happen Together
+
+1. **Demand Censoring & Intermittent Spikes:** Pharmacy sales drop to zero whenever a shelf empties, causing naive averages to under-forecast future demand. Meanwhile, critical biologics (such as insulin and rabies immunoglobulin) exhibit intermittent burst patterns that require ADI / CV² routing between Holt seasonal decomposition and Croston-SBA.
+2. **Overstock-Driven vs. Shortage-Driven Transfers:** Literature shows most facility transfers react to overstock rather than predicted stockouts. Moving inventory blindly without checking donor reorder-point (ROP) headroom, cold-chain parity, 40 km transport caps, and arrival shelf life simply shifts a shortage from one facility to another.
+3. **Commercial Bias & Double-Allocation in Emergencies:** Standard vendor rankings prioritize discounts and credit terms over clinical urgency, and concurrent emergency requests against the same batch can double-allocate scarce vials without an atomic database lock.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    subgraph S1 ["Stage 1: Demand Censoring & Classification"]
+        HIST["156-Week Sales & Stockout Ledger"] --> CENS["censoring.ts (Impute Stockout Zeros)"]
+        CENS --> CLASS["classify.ts (ADI / CV² Quadrant)"]
+        CLASS -->|Smooth / Seasonal| HOLT["forecast.ts (holtSeasonal)"]
+        CLASS -->|Intermittent / Lumpy| CROS["forecast.ts (crostonSBA)"]
+    end
+
+    subgraph S2 ["Stage 2: Risk & Expiry Simulation"]
+        HOLT --> MC["montecarlo.ts (2,000 Lead-Time Trials)"]
+        CROS --> MC
+        MC --> RISK["P(stockout), Days of Cover & Expected Shortfall"]
+        MC --> EXP["expiry.ts (Batch Sell-Through & FEFO Ladder)"]
+        RISK --> ATTR["attribute.ts & affected.ts (Cause & Exposure)"]
+    end
+
+    subgraph S3 ["Stage 3: Constrained Redistribution & Procurement"]
+        RISK --> TRANS["transfer.ts (Donor ROP, 40km, Cold-Chain, B/C Gates)"]
+        EXP --> TRANS
+        RISK --> PROC["reorder.ts (VEN Base-Stock Capped at Expiry)"]
+        HIST --> ANOM["anomaly.ts (EWMA + CUSUM Outbreak Detector)"]
+    end
+
+    subgraph S4 ["Stage 4: Emergency Holds & Guardrailed AI"]
+        EMERG["emergency.ts (Commercially Blind Lexicographic)"] --> GATE["substitute.ts (Exact Salt + Release-Type Gate)"]
+        GATE --> LOCK["holds.ts (SQLite BEGIN IMMEDIATE 20m Freeze)"]
+        ATTR --> GEM["gemini.ts (Fact-Block Only · Temp 0 · Numeric Token Check)"]
+    end
+```
+
+---
+
+## Core Features, Routes & API Surface
+
+| Core Feature | Route | Endpoint(s) |
+|---|---|---|
+| **Landing & System Overview** | `/` | — |
+| **Operational Command Center** | `/command-center` | `GET /api/risk`, `POST /api/query` |
+| **Predictive Stockout Intelligence** | `/stockout` | `GET /api/risk` |
+| **Medicine Expiry Intelligence** | `/expiry` | `GET /api/expiry`, `POST /api/expiry` |
+| **Smart Resource Redistribution** | `/transfers` | `GET /api/transfers`, `PATCH /api/transfers` |
+| **Intelligent Procurement Planning** | `/procurement` | `GET /api/procurement`, `POST /api/procurement` |
+| **AI Decision Intelligence** | Decision Brief drawer (every screen) | `GET /api/decision`, `POST /api/simulate-whatif` |
+| **Emergency Search & Holds** | `/emergency` | `GET /api/emergency-search`, `GET/POST/DELETE /api/holds` |
+| **Trends, Outbreaks & Scenarios** | `/trends` | `GET /api/trends`, `POST /api/scenario` |
+| **Health Check** | — | `GET /api/health` |
 
 ---
 
 ## Quick Start
 
 ```bash
+git clone https://github.com/harxh1t/medsurge.git
+cd medsurge
 npm install
 npm run seed
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Optional: Live Gemini AI Key
+### Optional: Live Gemini AI Configuration
 
-MedSurge runs completely out-of-the-box with no API key using [data/ai-cache.json](data/ai-cache.json) and deterministic templates. To enable live Gemini phrasing and natural-language query/scenario translation:
+MedSurge boots and passes all tests with **no API key present** using [data/ai-cache.json](data/ai-cache.json) and deterministic TypeScript templates. To enable live Gemini responses via `@google/genai`:
 
 ```bash
 cp .env.local.example .env.local
-# Add your key to .env.local:
-# GOOGLE_AI_STUDIO_API_KEY=your_key_here
+# Edit .env.local and set:
+# GOOGLE_AI_STUDIO_API_KEY=your_google_ai_studio_api_key
 ```
 
 Restart `npm run dev` after updating `.env.local`. Never commit `.env.local`.
 
-### Reset & Verification Commands
+### Reset, Build & Test Commands
 
 ```bash
 # Reset SQLite database to the deterministic seeded state (seed = 20261209)
 npm run demo:reset
 
-# Production build (TypeScript + ESLint + Next.js)
+# Production build (Next.js 15 + TypeScript + ESLint)
 npm run build
 
-# Unit & integration tests (Vitest)
+# Unit & integration tests (Vitest — 4 suites, 23 tests)
 npm test
 
-# End-to-end route & responsive verification (Playwright)
+# End-to-end route, console-error & responsive checks (Playwright — 9 tests)
 npx playwright test tests/e2e.spec.ts
 ```
 
 ---
 
-## Core Features, Routes & Endpoints
+## Problem-Statement Worked Example
 
-| Core Feature | Route | Endpoint(s) |
-|---|---|---|
-| Landing & System Overview | `/` | — |
-| Operational Command Center | `/command-center` | `GET /api/risk`, `POST /api/query` |
-| Predictive Stockout Intelligence | `/stockout` | `GET /api/risk` |
-| Medicine Expiry Intelligence | `/expiry` | `GET /api/expiry`, `POST /api/expiry` |
-| Smart Resource Redistribution | `/transfers` | `GET /api/transfers`, `PATCH /api/transfers` |
-| Intelligent Procurement Planning | `/procurement` | `GET /api/procurement`, `POST /api/procurement` |
-| AI Decision Intelligence | Decision Brief drawer (every screen) | `GET /api/decision`, `POST /api/simulate-whatif` |
-| Emergency Search & Holds | `/emergency` | `GET /api/emergency-search`, `GET/POST/DELETE /api/holds` |
-| Trends, Outbreaks & Scenarios | `/trends` | `GET /api/trends`, `POST /api/scenario` |
-| Health Check | — | `GET /api/health` |
+Facilities **A, B, and C** are deterministically seeded with Medicines **X, Y, and Z** (`5 / 100 / 20`, `80 / 10 / 15`, `20 / 15 / 120` units):
+- **Facility A** is predicted to run out of **Medicine X** in **4.0 days**.
+- **Facility B** holds **100 units**, part of which will expire before local consumption.
+- **Facility C** is held back because transferring from C would drop it below its own safety threshold.
 
-### Problem-Statement Worked Example
-
-Facilities **A, B, and C** are seeded with Medicines **X, Y, and Z** (`5 / 100 / 20`, `80 / 10 / 15`, `20 / 15 / 120` units) so Facility A runs out of Medicine X in **4 days** while part of Facility B's stock expires before consumption. Click **"Run the problem-statement example"** on `/command-center` (or run `npm test` for `tests/worked-example.test.ts`) to inspect the 4-day prediction and the constraint-verified **B → A** transfer proposal.
+Click **"Run the problem-statement example"** on `/command-center` (or run `npm test` for `tests/worked-example.test.ts`) to observe the 4-day prediction and the constraint-verified **Facility B → Facility A** transfer proposal.
 
 ---
 
 ## Hand-Written Algorithms (`lib/algo/*`)
 
-1. `censoring.ts` — Imputes stockout-censored zero-sales weeks from uncensored neighbours.
-2. `classify.ts` — Syntetos-Boylan-Croston ADI / CV² demand quadrant classification.
-3. `forecast.ts` — Classical multiplicative decomposition + Holt linear trend (`holtSeasonal`) and Croston-SBA (`crostonSBA`).
-4. `montecarlo.ts` — Residual bootstrap Monte Carlo simulation over empirical vendor lead times.
-5. `reorder.ts` — VEN service-level base-stock policy capped at batch expiry consumption.
-6. `expiry.ts` — Batch sell-through probability and FEFO action ladder (`sell_first`, `transfer`, `discount`, `return`, `escalate`).
-7. `transfer.ts` — Constrained greedy redistribution matcher with donor ROP, 40 km, cold-chain, shelf-life, and benefit-vs-cost gates.
-8. `topsis.ts` — TOPSIS multi-criteria vendor ranking for normal procurement mode.
-9. `emergency.ts` — Commercially blind lexicographic ranking (ETA → units → substitute match → doctor preference).
-10. `substitute.ts` — Hard rule gate on salt composition, strength, dosage form, and release type.
-11. `anomaly.ts` — EWMA + CUSUM outbreak detector over seasonal residuals.
-12. `attribute.ts` & `affected.ts` — Deterministic cause attribution tree and affected-facility exposure computation.
+1. **`censoring.ts`** — Imputes stockout-censored zero-sales weeks from uncensored neighbours.
+2. **`classify.ts`** — Syntetos-Boylan-Croston ADI / CV² demand quadrant classification.
+3. **`forecast.ts`** — Classical multiplicative decomposition + Holt linear trend (`holtSeasonal`) and Croston-SBA (`crostonSBA`).
+4. **`montecarlo.ts`** — Residual bootstrap Monte Carlo simulation over empirical vendor lead times.
+5. **`reorder.ts`** — VEN service-level base-stock policy capped at batch expiry consumption.
+6. **`expiry.ts`** — Batch sell-through probability and FEFO action ladder (`sell_first`, `transfer`, `discount`, `return`, `escalate`).
+7. **`transfer.ts`** — Constrained greedy redistribution matcher with donor ROP, 40 km radius, cold-chain parity, arrival shelf-life, and benefit-vs-cost gates.
+8. **`topsis.ts`** — TOPSIS multi-criteria vendor ranking for normal procurement mode.
+9. **`emergency.ts`** — Commercially blind lexicographic ranking (`ETA → Units → Substitute Match → Area Doctor Preference`).
+10. **`substitute.ts`** — Hard rule gate on salt composition, strength, dosage form, and release type (rejects decoys and names the failed field).
+11. **`anomaly.ts`** — EWMA + CUSUM outbreak detector over seasonal residuals.
+12. **`attribute.ts` & `affected.ts`** — Deterministic cause attribution tree and `affectedNodes` exposure computation.
 
 ---
 
-## AI Layer & Guardrails (`lib/ai/*`)
+## AI Layer & Safety Guardrails (`lib/ai/*`)
 
-- **Strict Division of Labour:** All numbers are computed deterministically in TypeScript and passed to Gemini (`temperature: 0`) inside a JSON fact block. Any response containing a numeric token absent from the fact block is discarded and replaced by the template.
-- **Structured Outputs:** Natural-language queries (`/api/query`) and scenarios (`/api/scenario`) are parsed against strict Zod schemas; out-of-range numbers clamp transparently, and SQL is never generated by the model.
-- **Resolution Order:** `data/ai-cache.json` → live Gemini (if `GOOGLE_AI_STUDIO_API_KEY` is set) → deterministic template. Every AI-backed response labels which path produced it.
+- **Strict Division of Labour:** The model never produces a number, and the code never produces prose when AI/cache is available. All numeric metrics are computed in TypeScript and passed in a JSON fact block at `temperature: 0`.
+- **Numeric Token Verification:** Every Gemini response is scanned for numeric tokens; if any number absent from the fact block appears, the response is discarded and replaced by the template.
+- **Zod-Validated Structured Outputs:** Natural-language queries (`/api/query`) emit a strict JSON filter object executed under `viewerNodeId` scoping (never SQL). Scenario sentences (`/api/scenario`) parse into clamped simulation parameters with clamped fields shown explicitly.
+- **Resolution Order:** `data/ai-cache.json` → live Gemini (when `GOOGLE_AI_STUDIO_API_KEY` is configured) → deterministic template. Every AI-backed output labels its source (`cache` | `gemini` | `template`).
 
 ---
 
 ## What Is Synthetic or Mocked
 
-- **Dataset:** 33 synthetic Bangalore nodes (2 factories, 2 CNFs, 4 stockists, 5 wholesalers, 20 retailers including Facilities A, B, C) and 30 medicines across 156 weeks (`2023-12-11` to `2026-12-08`), generated deterministically with mulberry32 (`20261209`).
-- **Verification & Sync:** GSTIN structure/mod-36 checksums are validated in code; government drug-licence / GST portal lookups and MARG ERP sync are mocked.
-- **Prescriber Data:** `doctor_pref` contains aggregated, simulated area-level brand shares only; zero prescriber or patient identity exists in the schema.
-- **Privacy Suppression:** District trend cells with fewer than 5 contributing vendors or >40% single-vendor share are explicitly suppressed.
+- **Dataset:** 33 synthetic Bangalore nodes (2 factories, 2 CNFs, 4 stockists, 5 wholesalers, 20 retailers including Facilities A, B, C) and 30 medicines across 156 weeks (`2023-12-11` to `2026-12-08`), generated deterministically with `mulberry32(20261209)`.
+- **Verification & Sync:** GSTIN structure and mod-36 checksums are validated in code; government drug-licence / GST portal lookups and MARG ERP sync are mocked.
+- **Prescriber & Financial Privacy:** `doctor_pref` stores simulated area-level brand shares only; zero patient, prescriber, cost, margin, or revenue columns exist in the schema.
+- **District Suppression:** Trend cells with fewer than 5 contributing vendors or >40% single-vendor share are visibly suppressed.
+
+---
+
+## Future Roadmap
+
+1. **Live ERP & e-Aushadhi Connectors:** Replace mocked MARG ERP sync with incremental webhook/CSV ingestion adapters for hospital pharmacy and district warehouse ledgers.
+2. **Real-Time Traffic & Cold-Chain Telemetry:** Integrate live urban travel-time APIs for dynamic ETA updates and IoT cold-chain excursion logs for biologics transfers.
+3. **Automated Drug-Licence & CDSCO Salt Registry Sync:** Connect GSTIN and state drug-control verification hooks alongside periodic CDSCO salt/formulation updates.
+4. **Multi-District Federated Aggregation:** Extend the ≥5-vendor / ≤40%-share privacy suppression engine across multiple districts for state-level outbreak early warning.
