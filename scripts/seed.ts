@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import { getDb, getDbPath, initSchema, runInTransaction, closeDb } from "../lib/db/client";
 import { SEED_NODES, SEED_ITEMS, type SeedItem } from "../lib/db/seed-data";
 import { createRng, poissonDraw, haversineKm } from "../lib/algo/prng";

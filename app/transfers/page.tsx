@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TransfersPage() {
   const { viewerId } = await resolveViewerSession();
-  const all = getTransferProposals(viewerId) as Record<string, unknown>[];
+  const all = getTransferProposals(viewerId);
 
   const proposed = all.filter((t) => t.status === "proposed");
   const approved = all.filter((t) => t.status === "approved");

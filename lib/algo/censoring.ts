@@ -1,7 +1,14 @@
 /**
- * Algorithm 1: Censoring correction.
- * Flags weeks where units = 0 and stock = 0 (censored = true) and imputes demand
- * from uncensored neighbours so stockout zeros do not bias forecasts downward.
+ * Algorithm 1: Censoring correction for stockout-zero demand weeks.
+ *
+ * Flags weeks where `units = 0` coincided with `stock = 0` (`censored = true`)
+ * and imputes demand from the mean of nearest uncensored neighbours within +-4 weeks
+ * (falling back to global uncensored mean) so stockouts do not bias forecasts downward.
+ *
+ * @param series - Observed weekly sales units.
+ * @param censoredFlags - Parallel boolean flags marking stockout-censored weeks.
+ * @returns Imputed weekly demand series of equal length.
+ * @complexity O(n)
  */
 export function imputeCensored(series: number[], censoredFlags: boolean[]): number[] {
   if (series.length !== censoredFlags.length) {

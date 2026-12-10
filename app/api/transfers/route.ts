@@ -10,7 +10,7 @@ import { SEARCH_RATE_LIMIT_MAX, SEARCH_RATE_LIMIT_WINDOW_MS } from "@/lib/config
 
 export async function GET(req: NextRequest) {
   const session = await resolveViewerSession(req);
-  const all = getTransferProposals(session.viewerId) as Record<string, unknown>[];
+  const all = getTransferProposals(session.viewerId);
   const proposed = all.filter((t) => t.status === "proposed");
   const approved = all.filter((t) => t.status === "approved");
   const rejected = all.filter(

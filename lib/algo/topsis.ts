@@ -14,8 +14,16 @@ export interface TopsisResult<T> {
 }
 
 /**
- * Algorithm 9: TOPSIS multi-criteria ranking for Normal search mode.
- * Returns closeness score C_i = d^- / (d^+ + d^-) plus per-criterion contributions.
+ * Algorithm 9: TOPSIS multi-criteria vendor ranking for Normal search mode.
+ *
+ * Vector-normalizes each criterion, applies weights, computes Euclidean distance
+ * to ideal best (d^+) and ideal worst (d^-), and returns closeness score
+ * `C_i = d^- / (d^+ + d^-)` plus per-criterion contributions.
+ *
+ * @param rows - Candidate vendor rows with numeric scoring fields.
+ * @param criteria - Weighted benefit/cost criteria definitions.
+ * @returns Candidates sorted descending by TOPSIS closeness score.
+ * @complexity O(n * m) where n = rows, m = criteria.
  */
 export function rankTopsis<T extends Record<string, unknown>>(
   rows: T[],

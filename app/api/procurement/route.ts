@@ -12,8 +12,8 @@ import { AI_RATE_LIMIT_MAX, AI_RATE_LIMIT_WINDOW_MS } from "@/lib/config/constan
 
 export async function GET(req: NextRequest) {
   const session = await resolveViewerSession(req);
-  const rows = getProcurementPlan(session.viewerId) as Record<string, unknown>[];
-  const coveredByTransfer = rows.filter((r) => Number(r.covered_by_transfer ?? 0) > 0).length;
+  const rows = getProcurementPlan(session.viewerId);
+  const coveredByTransfer = rows.filter((r) => r.covered_by_transfer > 0).length;
   const needsPurchase = rows.length - coveredByTransfer;
 
   return NextResponse.json({

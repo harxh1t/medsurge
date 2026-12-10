@@ -7,9 +7,19 @@ export interface MonteCarloResult {
 }
 
 /**
- * Algorithm 5: Residual bootstrap + Monte Carlo simulation over lead time.
- * Simulates daily demand = max(0, dailyForecast + sampledResidual) across
- * lead time drawn from leadTimeSamples.
+ * Algorithm 5: Residual bootstrap + Monte Carlo simulation over empirical lead time.
+ *
+ * Simulates `dailyDemand = max(0, dailyForecast + sampledResidual)` across each
+ * trial's sampled supplier lead time to estimate stockout probability, expected
+ * shortfall units, and median days of cover.
+ *
+ * @param stock - Current available inventory (units >= 0).
+ * @param dailyForecast - Expected daily consumption rate (units/day >= 0).
+ * @param residuals - Historical weekly/daily forecast residuals for bootstrap sampling.
+ * @param leadTimeSamples - Empirical supplier delivery lead times (days >= 1).
+ * @param trials - Number of Monte Carlo iterations (default 2000).
+ * @returns Stockout probability in [0, 1], expected shortfall (units), and median cover (days).
+ * @complexity O(trials * avgLeadDays)
  */
 export function simulateStockout(
   stock: number,

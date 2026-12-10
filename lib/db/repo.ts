@@ -1,4 +1,9 @@
 import { getDb, type DbConnection } from "./client";
+import type {
+  ExpiryBatchRow,
+  ProcurementPlanRow,
+  TransferProposalRow,
+} from "../types/domain";
 
 function toPlain<T>(row: T): T {
   if (!row || typeof row !== "object") return row;
@@ -257,7 +262,7 @@ export function getEvidence(viewerNodeId: string, subjectType: string, subjectId
   };
 }
 
-export function getTransferProposals(viewerNodeId: string) {
+export function getTransferProposals(viewerNodeId: string): TransferProposalRow[] {
   const db = getDb();
   const isAnalyst = viewerNodeId === "analyst";
   const baseQuery = `
@@ -275,13 +280,13 @@ export function getTransferProposals(viewerNodeId: string) {
   `;
 
   if (isAnalyst) {
-    return toPlainList(
+    return toPlainList<TransferProposalRow>(
       db
         .prepare(`${baseQuery} ORDER BY tp.status ASC, (tp.benefit_score / MAX(0.1, tp.cost_score)) DESC`)
         .all()
     );
   }
-  return toPlainList(
+  return toPlainList<TransferProposalRow>(
     db
       .prepare(
         `${baseQuery} WHERE tp.from_node = ? OR tp.to_node = ? ORDER BY tp.status ASC, (tp.benefit_score / MAX(0.1, tp.cost_score)) DESC`
@@ -290,7 +295,7 @@ export function getTransferProposals(viewerNodeId: string) {
   );
 }
 
-export function getExpiryBatches(viewerNodeId: string) {
+export function getExpiryBatches(viewerNodeId: string): ExpiryBatchRow[] {
   const db = getDb();
   const isAnalyst = viewerNodeId === "analyst";
   const base = `
@@ -306,16 +311,18 @@ export function getExpiryBatches(viewerNodeId: string) {
     WHERE ef.days_to_expiry <= 90 AND s.on_hand > 0
   `;
   if (isAnalyst) {
-    return toPlainList(db.prepare(`${base} ORDER BY ef.days_to_expiry ASC, ef.sell_through_prob ASC`).all());
+    return toPlainList<ExpiryBatchRow>(
+      db.prepare(`${base} ORDER BY ef.days_to_expiry ASC, ef.sell_through_prob ASC`).all()
+    );
   }
-  return toPlainList(
+  return toPlainList<ExpiryBatchRow>(
     db
       .prepare(`${base} AND s.node_id = ? ORDER BY ef.days_to_expiry ASC, ef.sell_through_prob ASC`)
       .all(viewerNodeId)
   );
 }
 
-export function getProcurementPlan(viewerNodeId: string) {
+export function getProcurementPlan(viewerNodeId: string): ProcurementPlanRow[] {
   const db = getDb();
   const isAnalyst = viewerNodeId === "analyst";
   const base = `
@@ -331,9 +338,9 @@ export function getProcurementPlan(viewerNodeId: string) {
     WHERE ro.suggested_qty > 0
   `;
   if (isAnalyst) {
-    return toPlainList(db.prepare(`${base} ORDER BY r.priority_score DESC`).all());
+    return toPlainList<ProcurementPlanRow>(db.prepare(`${base} ORDER BY r.priority_score DESC`).all());
   }
-  return toPlainList(
+  return toPlainList<ProcurementPlanRow>(
     db
       .prepare(`${base} AND ro.node_id = ? ORDER BY r.priority_score DESC`)
       .all(viewerNodeId)
