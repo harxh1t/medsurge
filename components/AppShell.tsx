@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { switchPersonaSession } from "@/lib/security/client-session";
+import { ensureDemoSession, switchPersonaSession } from "@/lib/security/client-session";
 
 export interface PersonaOption {
   id: string;
@@ -55,6 +55,10 @@ export function AppShell({
   const router = useRouter();
   const [viewer, setViewer] = useState(currentViewerId);
   const [quickQuery, setQuickQuery] = useState("");
+
+  useEffect(() => {
+    void ensureDemoSession();
+  }, []);
 
   const isLanding = pathname === "/";
   const activePersona = PERSONAS.find((p) => p.id === viewer) ?? PERSONAS[0];

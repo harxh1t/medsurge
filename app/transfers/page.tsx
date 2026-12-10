@@ -1,11 +1,11 @@
 import { getTransferProposals } from "@/lib/db/repo";
-import { resolveViewerSession } from "@/lib/security/session";
+import { resolvePageViewerId } from "@/lib/security/session";
 import { TransfersClient } from "./TransfersClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function TransfersPage() {
-  const { viewerId } = await resolveViewerSession();
+  const viewerId = await resolvePageViewerId();
   const all = getTransferProposals(viewerId);
 
   const proposed = all.filter((t) => t.status === "proposed");

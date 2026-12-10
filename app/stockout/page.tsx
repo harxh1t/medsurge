@@ -1,11 +1,11 @@
 import { getRiskMatrix, getStockoutDetail, getViewerNode } from "@/lib/db/repo";
-import { resolveViewerSession } from "@/lib/security/session";
+import { resolvePageViewerId } from "@/lib/security/session";
 import { StockoutClient } from "./StockoutClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function StockoutPage() {
-  const { viewerId } = await resolveViewerSession();
+  const viewerId = await resolvePageViewerId();
   const node = getViewerNode(viewerId);
   const viewerName =
     viewerId === "analyst" ? "Platform Analyst (All Nodes)" : node?.name ?? viewerId;

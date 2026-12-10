@@ -1,5 +1,5 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import type { NextRequest, NextResponse } from "next/server";
+import { errorResponse } from "@/lib/api/errors";
 
 interface Bucket {
   count: number;
@@ -9,12 +9,22 @@ interface Bucket {
 const MAX_RATE_LIMIT_BUCKETS = 5000;
 const buckets = new Map<string, Bucket>();
 
-export function getClientKey(req: NextRequest, scope: string, viewerId?: string): string {
-  const realIp =
-    req.headers.get("x-real-ip")?.trim() ||
-    req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
-    "local";
-  return `${scope}:${viewerId || "anon"}:${realIp}`;
+export function getClientIp(req: NextRequest): string {
+  if (process.env.TRUST_PROXY === "1") {
+    const realIp =
+      req.headers.get("x-real-ip")?.trim() ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    if (realIp) return realIp;
+  }
+  return req.headers.get("host")?.split(":")[0] || "local";
+}
+
+export function getClientKey(req: NextRequest, scope: string, signedViewerId?: string): string {
+  const clientIp = getClientIp(req);
+  if (!signedViewerId || signedViewerId === "anonymous") {
+    return `${scope}:ip:${clientIp}`;
+  }
+  return `${scope}:${signedViewerId}:${clientIp}`;
 }
 
 export function checkRateLimit(
@@ -41,15 +51,11 @@ export function checkRateLimit(
 
   if (current.count >= maxRequests) {
     const retryAfterSec = Math.max(1, Math.ceil((current.resetAt - now) / 1000));
+    const response = errorResponse("RATE_LIMITED", 429, "Rate limit exceeded. Please retry shortly.");
+    response.headers.set("Retry-After", String(retryAfterSec));
     return {
       allowed: false,
-      response: NextResponse.json(
-        { error: "Rate limit exceeded. Please retry shortly." },
-        {
-          status: 429,
-          headers: { "Retry-After": String(retryAfterSec) },
-        }
-      ),
+      response,
     };
   }
 

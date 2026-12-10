@@ -1,16 +1,29 @@
 import { getEvidence, getStockoutDetail } from "@/lib/db/repo";
 import { phraseFromFacts } from "@/lib/ai/gemini";
+import { AppError } from "@/lib/api/errors";
 
 export async function buildDecisionBrief(params: {
   viewerId: string;
   subjectType: string;
   subjectId: string;
 }) {
+  const [nodePart, itemPart] = params.subjectId.split("::");
+  if (
+    params.viewerId !== "analyst" &&
+    params.subjectId.includes("::") &&
+    nodePart !== params.viewerId
+  ) {
+    throw new AppError(
+      "FORBIDDEN_DECISION_ACCESS",
+      403,
+      "Not authorized to access decision brief for another facility"
+    );
+  }
+
   const ev = getEvidence(params.viewerId, params.subjectType, params.subjectId);
   if (!ev) return null;
 
   const nums = ev.numbers;
-  const [nodePart, itemPart] = params.subjectId.split("::");
   const detail = itemPart
     ? getStockoutDetail(params.viewerId, nodePart, itemPart)
     : null;

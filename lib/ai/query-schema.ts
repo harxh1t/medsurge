@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
+import { getGeminiClient, getGeminiModel } from "@/lib/ai/gemini";
 import {
   AI_MAX_OUTPUT_TOKENS,
   AI_TIMEOUT_MS,
@@ -79,12 +79,11 @@ export async function parseNaturalLanguageQuery(
     };
   }
 
-  const apiKey = process.env.GOOGLE_AI_STUDIO_API_KEY;
-  if (apiKey && apiKey.trim().length > 0) {
+  const ai = getGeminiClient();
+  if (ai) {
     try {
-      const ai = new GoogleGenAI({ apiKey });
       const res = await ai.models.generateContent({
-        model: "gemini-3.5-flash-lite",
+        model: getGeminiModel(),
         contents: `Translate this pharmacy supply question into a JSON object matching { metric: "stockout"|"expiry"|"transfers"|"procurement", criticality?: "V"|"E"|"N", area?: string, itemQuery?: string, maxDaysCover?: number }. Return JSON only.\nQuestion: ${trimmed}`,
         config: {
           temperature: 0,
@@ -100,8 +99,9 @@ export async function parseNaturalLanguageQuery(
           return { ok: true, filter: parsed.data, source: "gemini" };
         }
       }
-    } catch {
-      // Fallback to deterministic parser
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gemini query parse failed";
+      console.warn("[medsurge:ai] parseNaturalLanguageQuery fallback:", msg);
     }
   }
 

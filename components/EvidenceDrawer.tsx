@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Drawer } from "./ui/Drawer";
 import { Badge, Skeleton } from "./ui/Primitives";
+import { ensureDemoSession } from "@/lib/security/client-session";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -88,19 +89,28 @@ export function EvidenceDrawer({
     }
 
     setLoading(true);
-    fetch(`/api/decision?type=risk&id=${encodeURIComponent(subjectId)}`)
+    let active = true;
+    ensureDemoSession()
+      .then(() => fetch(`/api/decision?type=risk&id=${encodeURIComponent(subjectId)}`))
       .then((r) => (r.ok ? r.json() : null))
       .then((json: DecisionBriefResponse | null) => {
+        if (!active) return;
         if (json) briefCache.set(subjectId, json);
         setData(json);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [open, subjectId]);
 
   const runWhatIf = async (nextDemandPct: number, nextLeadDays: number) => {
     setDemandDeltaPct(nextDemandPct);
     setLeadDeltaDays(nextLeadDays);
     if (!data) return;
+    await ensureDemoSession();
     const cf = data.brief.counterfactual;
     const res = await fetch("/api/simulate-whatif", {
       method: "POST",

@@ -2,11 +2,14 @@
   "name": "medsurge",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "node -e \"const fs=require('fs');if(!fs.existsSync('medsurge.db')||fs.statSync('medsurge.db').size<100000){require('child_process').execSync('npm run seed',{stdio:'inherit'})}\" && next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "seed": "tsx scripts/seed.ts",
     "demo:reset": "tsx scripts/seed.ts --reset",

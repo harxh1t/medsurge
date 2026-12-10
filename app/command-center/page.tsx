@@ -1,11 +1,11 @@
 import { getCommandCenterData, getViewerNode } from "@/lib/db/repo";
-import { resolveViewerSession } from "@/lib/security/session";
+import { resolvePageViewerId } from "@/lib/security/session";
 import { CommandCenterClient } from "./CommandCenterClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function CommandCenterPage() {
-  const { viewerId } = await resolveViewerSession();
+  const viewerId = await resolvePageViewerId();
   const node = getViewerNode(viewerId);
   const viewerName =
     viewerId === "analyst" ? "Platform Analyst (All Nodes)" : node?.name ?? viewerId;

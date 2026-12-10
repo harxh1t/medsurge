@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GoogleGenAI } from "@google/genai";
+import { getGeminiClient, getGeminiModel } from "@/lib/ai/gemini";
 import {
   AI_MAX_OUTPUT_TOKENS,
   AI_TIMEOUT_MS,
@@ -97,12 +97,11 @@ export async function parseScenarioSentence(
     return { ok: false, error: `Scenario description must be at most ${MAX_AI_INPUT_LENGTH} characters.` };
   }
 
-  const apiKey = process.env.GOOGLE_AI_STUDIO_API_KEY;
-  if (apiKey && apiKey.trim().length > 0) {
+  const ai = getGeminiClient();
+  if (ai) {
     try {
-      const ai = new GoogleGenAI({ apiKey });
       const res = await ai.models.generateContent({
-        model: "gemini-3.5-flash-lite",
+        model: getGeminiModel(),
         contents: `Convert this supply-chain scenario into JSON matching { demandMultiplier: number, leadTimeDeltaDays: number, affectedAreas: string[], horizonDays: number }.\nScenario: ${trimmed}`,
         config: {
           temperature: 0,
@@ -119,8 +118,9 @@ export async function parseScenarioSentence(
           return { ok: true, params, clamped, source: "gemini" };
         }
       }
-    } catch {
-      // fallback
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gemini scenario parse failed";
+      console.warn("[medsurge:ai] parseScenarioSentence fallback:", msg);
     }
   }
 

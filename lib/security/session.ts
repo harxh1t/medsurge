@@ -8,18 +8,24 @@ export interface ViewerSession {
   isAnalyst: boolean;
   signedDemo: boolean;
   authenticated: boolean;
-  mode: "demo" | "authenticated";
+  mode: "anonymous" | "demo" | "authenticated";
 }
 
 const VALID_ID_REGEX = /^[a-z0-9-]{2,64}$/;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MIN_SECRET_LENGTH = 32;
 
 let ephemeralSecret: string | null = null;
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   const configured = process.env.MEDSURGE_SESSION_SECRET?.trim();
-  if (configured && configured.length >= 16) {
+  if (configured && configured.length >= MIN_SECRET_LENGTH) {
     return configured;
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `MEDSURGE_SESSION_SECRET must be set to at least ${MIN_SECRET_LENGTH} characters in production`
+    );
   }
   if (!ephemeralSecret) {
     ephemeralSecret = crypto.randomBytes(32).toString("hex");
@@ -92,8 +98,10 @@ export function isKnownViewer(viewerId: string): boolean {
 }
 
 export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSession> {
-  const cookieStore = await cookies();
-  const signedId = verifySessionToken(cookieStore.get("medsurge_session")?.value);
+  const token = req
+    ? req.cookies.get("medsurge_session")?.value
+    : (await cookies()).get("medsurge_session")?.value;
+  const signedId = verifySessionToken(token);
   if (signedId) {
     return {
       viewerId: signedId,
@@ -104,33 +112,20 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
     };
   }
 
-  const queryViewer = req?.nextUrl.searchParams.get("viewer")?.trim();
-  if (queryViewer && isKnownViewer(queryViewer)) {
-    return {
-      viewerId: queryViewer,
-      isAnalyst: queryViewer === "analyst",
-      signedDemo: false,
-      authenticated: false,
-      mode: "demo",
-    };
-  }
-
-  const cookieViewer = cookieStore.get("medsurge_viewer")?.value?.trim();
-  if (cookieViewer && isKnownViewer(cookieViewer)) {
-    return {
-      viewerId: cookieViewer,
-      isAnalyst: cookieViewer === "analyst",
-      signedDemo: false,
-      authenticated: false,
-      mode: "demo",
-    };
-  }
-
   return {
-    viewerId: "analyst",
-    isAnalyst: true,
+    viewerId: "anonymous",
+    isAnalyst: false,
     signedDemo: false,
     authenticated: false,
-    mode: "demo",
+    mode: "anonymous",
   };
+}
+
+/**
+ * Used only by read-only SSR page shells so initial browser page loads render
+ * the synthetic demo overview before the client obtains a signed demo session cookie.
+ */
+export async function resolvePageViewerId(): Promise<string> {
+  const session = await resolveViewerSession();
+  return session.signedDemo ? session.viewerId : "analyst";
 }

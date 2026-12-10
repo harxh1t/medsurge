@@ -3,7 +3,8 @@
 ## Session & Mode Separation
 
 - **Interactive Demo Mode (`mode: "demo"`):** Designed for unauthenticated evaluation over synthetic Bangalore pharmacy data. Switching personas issues an HMAC-SHA256 signed `HttpOnly; SameSite=Lax` cookie (`medsurge_session`) with a 24-hour `exp` claim (`signedDemo: true`, `authenticated: false`).
-- **Signing Secret:** Configure `MEDSURGE_SESSION_SECRET` (minimum 16 random characters) in production. If unset, the server generates an ephemeral per-process CSPRNG secret (`crypto.randomBytes(32)`) rather than a predictable static value.
+- **Signing Secret:** Configure `MEDSURGE_SESSION_SECRET` (minimum 32 random characters) in production; startup throws if missing or shorter than 32 characters in `NODE_ENV === "production"`. In local dev/test, an ephemeral per-process CSPRNG secret (`crypto.randomBytes(32)`) is generated.
+- **Rate Limiting:** Sliding-window rate limits are stored in bounded process memory (`MAX_RATE_LIMIT_BUCKETS = 5000`), which resets on restart and is per-instance. Proxy IP headers (`x-real-ip`, `x-forwarded-for`) are trusted only when `TRUST_PROXY=1`.
 - **Facility Authorization:** Mutations (`POST/PATCH /api/holds`, `PATCH /api/transfers`, `POST /api/expiry`, `POST /api/procurement`) enforce `Content-Type: application/json`, same-origin CSRF verification, and facility ownership (`canActForFacility`, `canModifyHold`, `canApproveTransfer`).
 
 ## Inventory & Privacy Guarantees

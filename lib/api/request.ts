@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { z } from "zod";
 import { MAX_JSON_BODY_BYTES } from "@/lib/config/constants";
+import { errorResponse } from "@/lib/api/errors";
 
 export async function parseJsonBody<T extends z.ZodTypeAny>(
   req: NextRequest,
@@ -15,7 +16,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
     if (Number.isFinite(parsedLen) && parsedLen > MAX_JSON_BODY_BYTES) {
       return {
         ok: false,
-        response: NextResponse.json({ ok: false, error: "Request payload too large" }, { status: 413 }),
+        response: errorResponse("PAYLOAD_TOO_LARGE", 413, "Request payload too large"),
       };
     }
   }
@@ -34,10 +35,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
             await reader.cancel().catch(() => undefined);
             return {
               ok: false,
-              response: NextResponse.json(
-                { ok: false, error: "Request payload too large" },
-                { status: 413 }
-              ),
+              response: errorResponse("PAYLOAD_TOO_LARGE", 413, "Request payload too large"),
             };
           }
           chunks.push(value);
@@ -46,7 +44,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
     } catch {
       return {
         ok: false,
-        response: NextResponse.json({ ok: false, error: "Unable to read request body" }, { status: 400 }),
+        response: errorResponse("INVALID_BODY", 400, "Unable to read request body"),
       };
     }
   }
@@ -55,7 +53,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
   if (Buffer.byteLength(rawText, "utf8") > MAX_JSON_BODY_BYTES) {
     return {
       ok: false,
-      response: NextResponse.json({ ok: false, error: "Request payload too large" }, { status: 413 }),
+      response: errorResponse("PAYLOAD_TOO_LARGE", 413, "Request payload too large"),
     };
   }
 
@@ -65,7 +63,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
   } catch {
     return {
       ok: false,
-      response: NextResponse.json({ ok: false, error: "Malformed JSON payload" }, { status: 400 }),
+      response: errorResponse("MALFORMED_JSON", 400, "Malformed JSON payload"),
     };
   }
 
@@ -75,7 +73,7 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
     const detail = issue ? `${issue.path.join(".") || "body"}: ${issue.message}` : "Invalid request body";
     return {
       ok: false,
-      response: NextResponse.json({ ok: false, error: detail }, { status: 400 }),
+      response: errorResponse("VALIDATION_ERROR", 400, detail),
     };
   }
 

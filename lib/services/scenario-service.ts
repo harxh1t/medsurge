@@ -35,7 +35,7 @@ export function isAreaAffected(nodeArea: string, affectedAreas: string[]): boole
   return false;
 }
 
-export function runLocalizedScenario(params: ScenarioParams) {
+export function runLocalizedScenario(params: ScenarioParams, viewerId = "analyst") {
   const db = getDb();
   const allRisks = db
     .prepare(
@@ -48,9 +48,10 @@ export function runLocalizedScenario(params: ScenarioParams) {
               ) as on_hand
        FROM risk r
        JOIN node n ON n.id = r.node_id
+       WHERE (? = 'analyst' OR r.node_id = ?)
        ORDER BY r.priority_score DESC`
     )
-    .all() as {
+    .all(viewerId, viewerId) as {
     node_id: string;
     area: string;
     item_id: string;

@@ -12,6 +12,22 @@ export interface AiPhraseResult {
 }
 
 let cacheMap: Record<string, string> | null = null;
+let cachedGeminiClient: GoogleGenAI | null = null;
+let cachedGeminiKey: string | null = null;
+
+export function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GOOGLE_AI_STUDIO_API_KEY?.trim();
+  if (!apiKey) return null;
+  if (!cachedGeminiClient || cachedGeminiKey !== apiKey) {
+    cachedGeminiClient = new GoogleGenAI({ apiKey });
+    cachedGeminiKey = apiKey;
+  }
+  return cachedGeminiClient;
+}
+
+export function getGeminiModel(): string {
+  return process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
+}
 
 function loadCache(): Record<string, string> {
   if (cacheMap) return cacheMap;
@@ -66,12 +82,11 @@ export async function phraseFromFacts(
     return { text: cache[key], source: "cache" };
   }
 
-  const apiKey = process.env.GOOGLE_AI_STUDIO_API_KEY;
-  if (apiKey && apiKey.trim().length > 0) {
+  const ai = getGeminiClient();
+  if (ai) {
     try {
-      const ai = new GoogleGenAI({ apiKey });
       const res = await ai.models.generateContent({
-        model: "gemini-3.5-flash-lite",
+        model: getGeminiModel(),
         contents: `Facts JSON:\n${JSON.stringify(facts)}`,
         config: {
           temperature: 0,
@@ -85,8 +100,9 @@ export async function phraseFromFacts(
       if (candidate && validateNumericTokens(candidate, facts)) {
         return { text: candidate, source: "gemini" };
       }
-    } catch {
-      // Fall back to deterministic template on any API or validation failure
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Gemini request failed";
+      console.warn("[medsurge:ai] phraseFromFacts fallback to template:", msg);
     }
   }
 

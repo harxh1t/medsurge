@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { NextRequest } from "next/server";
 import { createHold, confirmHold, releaseHold } from "../lib/db/holds";
 import { getDb } from "../lib/db/client";
 import { executeTransferDecision } from "../lib/services/transfer-service";
@@ -185,5 +186,95 @@ describe("Security & Integrity Regressions", () => {
       body: "{}",
     });
     expect(verifyMutationSecurity(okReq)).toBeNull();
+
+    const noOriginReq = new NextRequest("http://localhost:3000/api/holds", {
+      method: "POST",
+      headers: { "content-type": "application/json", host: "localhost:3000" },
+      body: "{}",
+    });
+    expect(verifyMutationSecurity(noOriginReq)?.status).toBe(403);
+
+    const secFetchReq = new NextRequest("http://localhost:3000/api/holds", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        "sec-fetch-site": "same-origin",
+      },
+      body: "{}",
+    });
+    expect(verifyMutationSecurity(secFetchReq)).toBeNull();
+
+    const spoofedMediaType = new NextRequest("http://localhost:3000/api/holds", {
+      method: "POST",
+      headers: {
+        "content-type": "text/plain;application/json",
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
+      body: "{}",
+    });
+    expect(verifyMutationSecurity(spoofedMediaType)?.status).toBe(415);
+  });
+
+  it("ignores ?viewer= and unsigned medsurge_viewer cookie and defaults anonymous", async () => {
+    const { resolveViewerSession, getSessionSecret } = await import("@/lib/security/session");
+    const { isSignedSession } = await import("@/lib/security/authorization");
+
+    const spoofedQuery = new NextRequest("http://localhost:3000/api/risk?viewer=ret-yelahanka");
+    const s1 = await resolveViewerSession(spoofedQuery);
+    expect(s1.viewerId).toBe("anonymous");
+    expect(s1.isAnalyst).toBe(false);
+    expect(isSignedSession(s1)).toBe(false);
+
+    const spoofedCookie = new NextRequest("http://localhost:3000/api/risk", {
+      headers: { cookie: "medsurge_viewer=analyst" },
+    });
+    const s2 = await resolveViewerSession(spoofedCookie);
+    expect(s2.viewerId).toBe("anonymous");
+    expect(s2.isAnalyst).toBe(false);
+    expect(isSignedSession(s2)).toBe(false);
+
+    const prevEnv = process.env.NODE_ENV;
+    const prevSecret = process.env.MEDSURGE_SESSION_SECRET;
+    try {
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+      delete process.env.MEDSURGE_SESSION_SECRET;
+      expect(() => getSessionSecret()).toThrow(/32 characters/);
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevEnv;
+      if (prevSecret !== undefined) process.env.MEDSURGE_SESSION_SECRET = prevSecret;
+      else delete process.env.MEDSURGE_SESSION_SECRET;
+    }
+  });
+
+  it("ignores x-forwarded-for unless TRUST_PROXY=1 and keys anonymous users by IP", async () => {
+    const { getClientIp, getClientKey } = await import("@/lib/security/rate-limit");
+    const req = new NextRequest("http://localhost:3000/api/risk", {
+      headers: { host: "localhost:3000", "x-forwarded-for": "1.2.3.4" },
+    });
+    const prevTrust = process.env.TRUST_PROXY;
+    try {
+      delete process.env.TRUST_PROXY;
+      expect(getClientIp(req)).toBe("localhost");
+      expect(getClientKey(req, "risk", "anonymous")).toBe("risk:ip:localhost");
+
+      process.env.TRUST_PROXY = "1";
+      expect(getClientIp(req)).toBe("1.2.3.4");
+    } finally {
+      if (prevTrust !== undefined) process.env.TRUST_PROXY = prevTrust;
+      else delete process.env.TRUST_PROXY;
+    }
+  });
+
+  it("blocks facility viewer from requesting decision brief for another facility", async () => {
+    const { buildDecisionBrief } = await import("@/lib/services/decision-service");
+    await expect(
+      buildDecisionBrief({
+        viewerId: "ret-hebbal-hosp",
+        subjectType: "risk",
+        subjectId: "ret-yelahanka::itm-insulin-1",
+      })
+    ).rejects.toThrow(/Not authorized/);
   });
 });

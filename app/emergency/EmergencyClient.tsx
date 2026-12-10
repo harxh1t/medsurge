@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Card, Badge, Button, Chip } from "@/components/ui/Primitives";
 import { BangaloreMap, type MapNode } from "@/components/BangaloreMap";
 import { ActiveHoldsStrip, type ActiveHoldItem } from "./components/ActiveHoldsStrip";
+import { ensureDemoSession } from "@/lib/security/client-session";
 
 interface SearchResultRow {
   vendorId: string;
@@ -60,8 +61,9 @@ export function EmergencyClient({
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const runSearch = useCallback(async () => {
+    await ensureDemoSession();
     const res = await fetch(
-      `/api/emergency-search?viewer=${encodeURIComponent(effectiveViewer)}&q=${encodeURIComponent(query)}&mode=${mode}&wDiscount=${wDiscount}`
+      `/api/emergency-search?q=${encodeURIComponent(query)}&mode=${mode}&wDiscount=${wDiscount}`
     );
     if (res.ok) {
       const json = await res.json();
@@ -71,15 +73,16 @@ export function EmergencyClient({
         setViewerLoc({ lat: json.viewer.lat, lng: json.viewer.lng });
       }
     }
-  }, [effectiveViewer, query, mode, wDiscount]);
+  }, [query, mode, wDiscount]);
 
   const fetchHolds = useCallback(async () => {
-    const res = await fetch(`/api/holds?viewer=${encodeURIComponent(effectiveViewer)}`);
+    await ensureDemoSession();
+    const res = await fetch("/api/holds");
     if (res.ok) {
       const json = await res.json();
       setHolds(json.holds ?? []);
     }
-  }, [effectiveViewer]);
+  }, []);
 
   useEffect(() => {
     void runSearch();

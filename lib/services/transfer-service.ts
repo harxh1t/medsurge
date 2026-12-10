@@ -124,7 +124,19 @@ export function executeTransferDecision(params: {
 }): TransferDecisionResult {
   const db = getDb();
 
-  return runInTransaction<TransferDecisionResult>(
+  const txResult = runInTransaction<
+    TransferDecisionResult & {
+      _postCommit?: {
+        propId: string;
+        fromNode: string;
+        toNode: string;
+        itemId: string;
+        moveUnits: number;
+        riskBefore: number;
+        riskAfterFallback: number;
+      };
+    }
+  >(
     db,
     () => {
       const prop = db
@@ -241,34 +253,57 @@ export function executeTransferDecision(params: {
            last_synced_at = excluded.last_synced_at`
       ).run(prop.to_node, prop.batch_id, moveUnits, nowIso);
 
-      // 3. Recompute receiver & donor risks via Monte Carlo
-      const receiverUpdated = recomputeNodeItemRisk(db, prop.to_node, prop.item_id);
-      recomputeNodeItemRisk(db, prop.from_node, prop.item_id);
-
-      const newRisk = receiverUpdated?.pStockout ?? prop.risk_after;
-      const newDaysOfCover = receiverUpdated?.daysOfCover ?? 7;
-
-      // 4. Mark proposal approved with updated risk_after & audit
+      // 3. Mark proposal approved inside the short write transaction
       db.prepare(
-        "UPDATE transfer_proposal SET status = 'approved', units = ?, risk_after = ? WHERE id = ?"
-      ).run(moveUnits, newRisk, prop.id);
-
-      appendAuditLog(db, params.session.viewerId, "transfer_approved", "transfer_proposal", prop.id, {
-        units: moveUnits,
-        riskBefore: prop.risk_before,
-        riskAfter: newRisk,
-        daysOfCoverAfter: newDaysOfCover,
-      });
+        "UPDATE transfer_proposal SET status = 'approved', units = ? WHERE id = ?"
+      ).run(moveUnits, prop.id);
 
       return {
         ok: true,
         status: "approved",
         units: moveUnits,
         riskBefore: prop.risk_before,
-        riskAfter: newRisk,
-        daysOfCoverAfter: newDaysOfCover,
+        riskAfter: prop.risk_after,
+        _postCommit: {
+          propId: prop.id,
+          fromNode: prop.from_node,
+          toNode: prop.to_node,
+          itemId: prop.item_id,
+          moveUnits,
+          riskBefore: prop.risk_before,
+          riskAfterFallback: prop.risk_after,
+        },
       };
     },
     true
   );
+
+  if (!txResult.ok || !txResult._postCommit) {
+    return txResult;
+  }
+
+  // Recompute Monte Carlo risk outside the BEGIN IMMEDIATE write lock
+  const meta = txResult._postCommit;
+  const receiverUpdated = recomputeNodeItemRisk(db, meta.toNode, meta.itemId);
+  recomputeNodeItemRisk(db, meta.fromNode, meta.itemId);
+
+  const newRisk = receiverUpdated?.pStockout ?? meta.riskAfterFallback;
+  const newDaysOfCover = receiverUpdated?.daysOfCover ?? 7;
+
+  db.prepare("UPDATE transfer_proposal SET risk_after = ? WHERE id = ?").run(newRisk, meta.propId);
+  appendAuditLog(db, params.session.viewerId, "transfer_approved", "transfer_proposal", meta.propId, {
+    units: meta.moveUnits,
+    riskBefore: meta.riskBefore,
+    riskAfter: newRisk,
+    daysOfCoverAfter: newDaysOfCover,
+  });
+
+  return {
+    ok: true,
+    status: "approved",
+    units: meta.moveUnits,
+    riskBefore: meta.riskBefore,
+    riskAfter: newRisk,
+    daysOfCoverAfter: newDaysOfCover,
+  };
 }

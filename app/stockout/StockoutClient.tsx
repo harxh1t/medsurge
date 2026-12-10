@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Card, Badge, Chip, Button, Skeleton } from "@/components/ui/Primitives";
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { StockoutTable } from "./components/StockoutTable";
+import { ensureDemoSession } from "@/lib/security/client-session";
 import type { RiskRow } from "@/lib/db/repo";
 import {
   ResponsiveContainer,
@@ -84,12 +85,13 @@ export function StockoutClient({
     return true;
   });
 
-  const loadDetail = async (row: RiskRow) => {
+  const loadDetail = useCallback(async (row: RiskRow) => {
     setSelected(row);
     setLoadingDetail(true);
     try {
+      await ensureDemoSession();
       const res = await fetch(
-        `/api/risk?viewer=${encodeURIComponent(viewerId)}&nodeId=${encodeURIComponent(row.node_id)}&itemId=${encodeURIComponent(row.item_id)}`
+        `/api/risk?nodeId=${encodeURIComponent(row.node_id)}&itemId=${encodeURIComponent(row.item_id)}`
       );
       if (res.ok) {
         const json = (await res.json()) as { detail: DetailPayload };
@@ -98,14 +100,13 @@ export function StockoutClient({
     } finally {
       setLoadingDetail(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (!initialDetail && rows[0]) {
       void loadDetail(rows[0]);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [initialDetail, rows, loadDetail]);
 
   const chartSeries = [
     ...(detail?.weekly.slice(-26).map((w) => ({

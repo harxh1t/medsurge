@@ -1,95 +1,94 @@
 import { NextRequest, NextResponse } from "next/server";
-import { parseNaturalLanguageQuery } from "@/lib/ai/query-schema";
-import { parseJsonBody } from "@/lib/api/request";
+import { parseNaturalLanguageQuery, type QueryFilter } from "@/lib/ai/query-schema";
+import { withMutation } from "@/lib/api/route-handler";
+import { errorResponse } from "@/lib/api/errors";
 import { QueryRequestSchema } from "@/lib/validation/schemas";
-import { resolveViewerSession } from "@/lib/security/session";
-import { verifyMutationSecurity } from "@/lib/security/csrf";
-import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
+import { getDb } from "@/lib/db/client";
 import {
   AI_RATE_LIMIT_MAX,
   AI_RATE_LIMIT_WINDOW_MS,
   MAX_QUERY_RESULTS,
 } from "@/lib/config/constants";
 import {
+  appendAuditLog,
   getRiskMatrix,
   getExpiryBatches,
   getTransferProposals,
   getProcurementPlan,
 } from "@/lib/db/repo";
 
-export async function POST(req: NextRequest) {
-  const csrfErr = verifyMutationSecurity(req);
-  if (csrfErr) return csrfErr;
+type QueryableRow = {
+  area?: string;
+  criticality?: string;
+  brand_name?: string;
+  salt_composition?: string;
+  days_of_cover?: number;
+};
 
-  const session = await resolveViewerSession(req);
-  const rl = checkRateLimit(
-    getClientKey(req, "query", session.viewerId),
-    AI_RATE_LIMIT_MAX,
-    AI_RATE_LIMIT_WINDOW_MS
-  );
-  if (!rl.allowed) return rl.response;
+const METRIC_LOADERS: Record<QueryFilter["metric"], (viewerId: string) => QueryableRow[]> = {
+  stockout: (v) => getRiskMatrix(v),
+  expiry: (v) => getExpiryBatches(v),
+  transfers: (v) => getTransferProposals(v),
+  procurement: (v) => getProcurementPlan(v),
+};
 
-  const parsedBody = await parseJsonBody(req, QueryRequestSchema);
-  if (!parsedBody.ok) return parsedBody.response;
-
-  const viewerId = session.isAnalyst
-    ? parsedBody.data.viewerId || session.viewerId
-    : session.viewerId;
-
-  const parsed = await parseNaturalLanguageQuery(parsedBody.data.query);
-  if (!parsed.ok) {
-    return NextResponse.json({ error: parsed.error }, { status: 400 });
-  }
-
-  const f = parsed.filter;
-  let rows: Record<string, unknown>[] = [];
-
-  if (f.metric === "stockout") {
-    let list = getRiskMatrix(viewerId);
-    if (f.criticality) list = list.filter((r) => r.criticality === f.criticality);
-    if (f.area) list = list.filter((r) => r.area.toLowerCase() === f.area!.toLowerCase());
-    if (f.itemQuery) {
-      const iq = f.itemQuery.toLowerCase();
-      list = list.filter(
-        (r) =>
-          r.brand_name.toLowerCase().includes(iq) ||
-          r.salt_composition.toLowerCase().includes(iq)
-      );
+function applyCommonFilters(rows: QueryableRow[], f: QueryFilter): QueryableRow[] {
+  const iq = f.itemQuery?.toLowerCase();
+  const areaLower = f.area?.toLowerCase();
+  return rows.filter((row) => {
+    if (f.criticality && row.criticality !== f.criticality) return false;
+    if (areaLower && row.area?.toLowerCase() !== areaLower) return false;
+    if (iq) {
+      const brandMatch = row.brand_name?.toLowerCase().includes(iq) ?? false;
+      const saltMatch = row.salt_composition?.toLowerCase().includes(iq) ?? false;
+      if (!brandMatch && !saltMatch) return false;
     }
-    if (f.maxDaysCover !== undefined) {
-      list = list.filter((r) => r.days_of_cover <= f.maxDaysCover!);
+    if (
+      f.metric === "stockout" &&
+      f.maxDaysCover !== undefined &&
+      (row.days_of_cover ?? Infinity) > f.maxDaysCover
+    ) {
+      return false;
     }
-    rows = list as unknown as Record<string, unknown>[];
-  } else if (f.metric === "expiry") {
-    let list = getExpiryBatches(viewerId) as { area?: string; brand_name?: string }[];
-    if (f.area) list = list.filter((b) => b.area?.toLowerCase() === f.area!.toLowerCase());
-    if (f.itemQuery) {
-      const iq = f.itemQuery.toLowerCase();
-      list = list.filter((b) => b.brand_name?.toLowerCase().includes(iq));
-    }
-    rows = list as Record<string, unknown>[];
-  } else if (f.metric === "transfers") {
-    let list = getTransferProposals(viewerId) as { criticality?: string; brand_name?: string }[];
-    if (f.criticality) list = list.filter((t) => t.criticality === f.criticality);
-    if (f.itemQuery) {
-      const iq = f.itemQuery.toLowerCase();
-      list = list.filter((t) => t.brand_name?.toLowerCase().includes(iq));
-    }
-    rows = list as Record<string, unknown>[];
-  } else if (f.metric === "procurement") {
-    let list = getProcurementPlan(viewerId) as { criticality?: string; brand_name?: string }[];
-    if (f.criticality) list = list.filter((p) => p.criticality === f.criticality);
-    if (f.itemQuery) {
-      const iq = f.itemQuery.toLowerCase();
-      list = list.filter((p) => p.brand_name?.toLowerCase().includes(iq));
-    }
-    rows = list as Record<string, unknown>[];
-  }
-
-  return NextResponse.json({
-    viewerId,
-    filter: f,
-    source: parsed.source,
-    rows: rows.slice(0, MAX_QUERY_RESULTS),
+    return true;
   });
+}
+
+export async function POST(req: NextRequest) {
+  return withMutation(
+    req,
+    QueryRequestSchema,
+    {
+      requireSigned: true,
+      rateLimit: {
+        scope: "query",
+        max: AI_RATE_LIMIT_MAX,
+        windowMs: AI_RATE_LIMIT_WINDOW_MS,
+      },
+    },
+    async ({ session, body }) => {
+      const viewerId = session.isAnalyst ? body.viewerId || session.viewerId : session.viewerId;
+
+      const parsed = await parseNaturalLanguageQuery(body.query);
+      if (!parsed.ok) {
+        return errorResponse("INVALID_NL_QUERY", 400, parsed.error);
+      }
+
+      if (session.isAnalyst && body.viewerId && body.viewerId !== session.viewerId) {
+        appendAuditLog(getDb(), session.viewerId, "analyst_scoped_query", "viewer", body.viewerId, {
+          metric: parsed.filter.metric,
+        });
+      }
+
+      const loader = METRIC_LOADERS[parsed.filter.metric];
+      const rows = applyCommonFilters(loader(viewerId), parsed.filter);
+
+      return NextResponse.json({
+        viewerId,
+        filter: parsed.filter,
+        source: parsed.source,
+        rows: rows.slice(0, MAX_QUERY_RESULTS),
+      });
+    }
+  );
 }
