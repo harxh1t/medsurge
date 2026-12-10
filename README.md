@@ -1,6 +1,6 @@
 # MedSurge: Predictive Medicine Stockout & Smart Redistribution Decision Layer
 
-[![Next.js 15](https://img.shields.io/badge/Next.js-15%20App%20Router-black.svg)](https://nextjs.org/) [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/) [![SQLite](https://img.shields.io/badge/Database-node%3Asqlite-003B57.svg)](https://nodejs.org/api/sqlite.html) [![Vitest: 23 Passed](https://img.shields.io/badge/tests-23%20passed%20(100%25)-brightgreen.svg)]() [![Playwright: 9 Passed](https://img.shields.io/badge/E2E-9%2F9%20routes%20passing-brightgreen.svg)]() [![AI: Gemini](https://img.shields.io/badge/AI-Gemini%20(%40google%2Fgenai)-4285F4.svg)](https://ai.google.dev/)
+[![Next.js 15](https://img.shields.io/badge/Next.js-15%20App%20Router-black.svg)](https://nextjs.org/) [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-blue.svg)](https://www.typescriptlang.org/) [![SQLite](https://img.shields.io/badge/Database-node%3Asqlite-003B57.svg)](https://nodejs.org/api/sqlite.html) [![Vitest: 33 Passed](https://img.shields.io/badge/tests-33%20passed%20(100%25)-brightgreen.svg)]() [![Playwright: 9 Passed](https://img.shields.io/badge/E2E-9%2F9%20routes%20passing-brightgreen.svg)]() [![AI: Gemini](https://img.shields.io/badge/AI-Gemini%20(%40google%2Fgenai)-4285F4.svg)](https://ai.google.dev/)
 ![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-06B6D4?logo=tailwindcss&logoColor=white)![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
 
 **MedSurge** is an AI-assisted clinical supply-chain decision layer built to predict medicine stockouts before shelves empty and redistribute existing surplus across pharmacies, wholesalers, stockists, CNFs, and manufacturers to stop them.
@@ -9,7 +9,7 @@ It bridges the gap between **raw pharmacy ledger history** and **human-verified 
 
 <div align="center">
 
-| <b style="font-size:24px; font-family:monospace;">33</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">NETWORK NODES (5 TIERS)</span> | <b style="font-size:24px; font-family:monospace;">30 × 156</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">ITEMS × WEEKS HISTORY</span> | <b style="font-size:24px; font-family:monospace;">12</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">HAND-WRITTEN ALGORITHMS</span> | <b style="font-size:24px; font-family:monospace;">23 + 9</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">UNIT + E2E TESTS PASSING</span> |
+| <b style="font-size:24px; font-family:monospace;">33</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">NETWORK NODES (5 TIERS)</span> | <b style="font-size:24px; font-family:monospace;">30 × 156</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">ITEMS × WEEKS HISTORY</span> | <b style="font-size:24px; font-family:monospace;">12</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">HAND-WRITTEN ALGORITHMS</span> | <b style="font-size:24px; font-family:monospace;">33 + 9</b><br/><span style="font-size:10px; letter-spacing:1.5px; font-weight:600;">UNIT + E2E TESTS PASSING</span> |
 | :---: | :---: | :---: | :---: |
 
 </div>
@@ -135,15 +135,19 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-### Optional: Live Gemini AI Configuration
+### Environment Variables & Production Configuration
 
-MedSurge boots and passes all tests with **no API key present** using [data/ai-cache.json](data/ai-cache.json) and deterministic TypeScript templates. To enable live Gemini responses via `@google/genai`:
+MedSurge boots and passes all tests with **no API key present** using [data/ai-cache.json](data/ai-cache.json) and deterministic TypeScript templates.
 
 ```bash
 cp .env.local.example .env.local
-# Edit .env.local and set:
-# GOOGLE_AI_STUDIO_API_KEY=your_google_ai_studio_api_key
 ```
+
+- `GOOGLE_AI_STUDIO_API_KEY` *(optional)* — enables live Gemini phrasing, NL query parsing, and NL scenario parsing via `@google/genai`.
+- `GEMINI_MODEL` *(optional)* — overrides the default Gemini model (`gemini-3.5-flash-lite`).
+- `MEDSURGE_SESSION_SECRET` *(required in production, ≥32 chars)* — HMAC-SHA256 signing key for `medsurge_session` `HttpOnly` cookies (in local dev, an ephemeral CSPRNG secret is shared across routes).
+- `DEMO_ACCESS_CODE` *(optional)* — when set, switching to the network-wide `analyst` persona requires a matching access code.
+- `TRUST_PROXY=1` *(optional)* — enable only behind a trusted reverse proxy (e.g., Render) to read `x-real-ip` / `x-forwarded-for` for rate limiting.
 
 Restart `npm run dev` after updating `.env.local`. Never commit `.env.local`.
 
@@ -156,12 +160,14 @@ npm run demo:reset
 # Production build (Next.js 15 + TypeScript + ESLint)
 npm run build
 
-# Unit & integration tests (Vitest — 4 suites, 23 tests)
+# Unit & security regression tests (Vitest — 5 suites, 33 tests)
 npm test
 
 # End-to-end route, console-error & responsive checks (Playwright — 9 tests)
 npx playwright test tests/e2e.spec.ts
 ```
+
+> **Security & Demo Architecture:** See [SECURITY.md](SECURITY.md) for details on signed `HttpOnly` demo sessions, anonymous SSR isolation, CSRF + exact `application/json` checks, bounded in-memory rate limiting, enforced production CSP, and atomic SQLite transactions (`node:sqlite`, requires Node `>=22.13`).
 
 ---
 
