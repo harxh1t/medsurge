@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
-    "start": "node -e \"if(!require('fs').existsSync('medsurge.db')){require('child_process').execSync('npm run seed',{stdio:'inherit'})}\" && next start",
+    "start": "node -e \"const fs=require('fs');if(!fs.existsSync('medsurge.db')||fs.statSync('medsurge.db').size<100000){require('child_process').execSync('npm run seed',{stdio:'inherit'})}\" && next start",
     "lint": "next lint",
     "seed": "tsx scripts/seed.ts",
     "demo:reset": "tsx scripts/seed.ts --reset",

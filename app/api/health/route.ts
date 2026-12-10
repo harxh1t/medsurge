@@ -9,10 +9,14 @@ export async function GET() {
   const rowCounts: Record<string, number> = {};
 
   if (dbExists) {
-    const db = getDb();
-    for (const t of ["node", "item", "batch", "stock", "sales_weekly", "risk", "transfer_proposal"]) {
-      const r = db.prepare(`SELECT COUNT(*) as c FROM ${t}`).get() as { c: number };
-      rowCounts[t] = r.c;
+    try {
+      const db = getDb();
+      for (const t of ["node", "item", "batch", "stock", "sales_weekly", "risk", "transfer_proposal"]) {
+        const r = db.prepare(`SELECT COUNT(*) as c FROM ${t}`).get() as { c: number };
+        rowCounts[t] = r.c;
+      }
+    } catch {
+      // Schema not initialized yet
     }
   }
 
