@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { switchPersonaSession } from "@/lib/security/client-session";
 
 export interface PersonaOption {
   id: string;
@@ -61,12 +62,7 @@ export function AppShell({
   const handlePersonaChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.target.value;
     setViewer(next);
-    document.cookie = `medsurge_viewer=${encodeURIComponent(next)}; path=/; max-age=86400; SameSite=Lax`;
-    await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ viewerId: next }),
-    }).catch(() => null);
+    await switchPersonaSession(next);
     router.refresh();
   };
 

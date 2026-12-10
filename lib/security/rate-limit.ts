@@ -6,11 +6,15 @@ interface Bucket {
   resetAt: number;
 }
 
+const MAX_RATE_LIMIT_BUCKETS = 5000;
 const buckets = new Map<string, Bucket>();
 
 export function getClientKey(req: NextRequest, scope: string, viewerId?: string): string {
-  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  return `${scope}:${viewerId || "anon"}:${fwd}`;
+  const realIp =
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ||
+    "local";
+  return `${scope}:${viewerId || "anon"}:${realIp}`;
 }
 
 export function checkRateLimit(
@@ -19,9 +23,13 @@ export function checkRateLimit(
   windowMs: number
 ): { allowed: true } | { allowed: false; response: NextResponse } {
   const now = Date.now();
-  if (buckets.size > 5000) {
+  if (buckets.size >= MAX_RATE_LIMIT_BUCKETS) {
     for (const [k, b] of buckets.entries()) {
       if (b.resetAt <= now) buckets.delete(k);
+    }
+    if (buckets.size >= MAX_RATE_LIMIT_BUCKETS) {
+      const oldestKey = buckets.keys().next().value;
+      if (oldestKey) buckets.delete(oldestKey);
     }
   }
 

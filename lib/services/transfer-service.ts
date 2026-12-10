@@ -1,6 +1,8 @@
 import { getDb, runInTransaction } from "@/lib/db/client";
 import { appendAuditLog } from "@/lib/db/repo";
 import { canApproveTransfer } from "@/lib/security/authorization";
+import { simulateStockout } from "@/lib/algo/montecarlo";
+import { MONTE_CARLO_TRIALS, REFERENCE_DATE } from "@/lib/config/constants";
 import type { ViewerSession } from "@/lib/security/session";
 
 export interface TransferDecisionResult {
@@ -12,6 +14,65 @@ export interface TransferDecisionResult {
   daysOfCoverAfter?: number;
   statusCode?: number;
   error?: string;
+}
+
+function recomputeNodeItemRisk(
+  db: ReturnType<typeof getDb>,
+  nodeId: string,
+  itemId: string
+): { pStockout: number; daysOfCover: number; expectedShortfall: number } | null {
+  const availRow = db
+    .prepare(
+      `SELECT COALESCE(SUM(s.on_hand - s.held), 0) as total_avail
+       FROM stock s JOIN batch b ON s.batch_id = b.id
+       WHERE s.node_id = ? AND b.item_id = ? AND b.expiry_date > ?`
+    )
+    .get(nodeId, itemId, REFERENCE_DATE) as { total_avail: number };
+
+  const existingRisk = db
+    .prepare("SELECT lead_days FROM risk WHERE node_id = ? AND item_id = ?")
+    .get(nodeId, itemId) as { lead_days: number } | undefined;
+
+  if (!existingRisk) return null;
+
+  const forecastRow = db
+    .prepare(
+      `SELECT AVG(point) as avg_weekly
+       FROM forecast
+       WHERE node_id = ? AND item_id = ? AND horizon_week <= 4`
+    )
+    .get(nodeId, itemId) as { avg_weekly: number | null };
+
+  const dailyMean =
+    forecastRow?.avg_weekly && forecastRow.avg_weekly > 0
+      ? forecastRow.avg_weekly / 7
+      : 1;
+
+  const sim = simulateStockout(
+    availRow.total_avail,
+    dailyMean,
+    [-0.5, 0, 0.5],
+    [Math.max(1, existingRisk.lead_days)],
+    MONTE_CARLO_TRIALS
+  );
+
+  db.prepare(
+    `UPDATE risk
+     SET p_stockout = ?, days_of_cover = ?, expected_shortfall_units = ?
+     WHERE node_id = ? AND item_id = ?`
+  ).run(
+    sim.pStockout,
+    sim.medianDaysOfCover,
+    sim.expectedShortfallUnits,
+    nodeId,
+    itemId
+  );
+
+  return {
+    pStockout: sim.pStockout,
+    daysOfCover: sim.medianDaysOfCover,
+    expectedShortfall: sim.expectedShortfallUnits,
+  };
 }
 
 export function executeTransferDecision(params: {
@@ -76,31 +137,51 @@ export function executeTransferDecision(params: {
         };
       }
 
-      const donorStock = db
+      const batchRow = db
+        .prepare("SELECT expiry_date FROM batch WHERE id = ?")
+        .get(prop.batch_id) as { expiry_date: string } | undefined;
+
+      if (!batchRow || batchRow.expiry_date <= REFERENCE_DATE) {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: "Cannot transfer an expired medicine batch",
+        };
+      }
+
+      const donorBatchStock = db
         .prepare("SELECT on_hand, held FROM stock WHERE node_id = ? AND batch_id = ?")
         .get(prop.from_node, prop.batch_id) as
         | { on_hand: number; held: number }
         | undefined;
 
-      const donorAvailable = donorStock ? donorStock.on_hand - donorStock.held : 0;
-      if (!donorStock || donorAvailable < moveUnits) {
+      const batchAvailable = donorBatchStock ? donorBatchStock.on_hand - donorBatchStock.held : 0;
+      if (!donorBatchStock || batchAvailable < moveUnits) {
         return {
           ok: false,
           statusCode: 409,
-          error: `Insufficient available donor stock (requested ${moveUnits}, available ${donorAvailable})`,
+          error: `Insufficient available donor batch stock (requested ${moveUnits}, available ${batchAvailable})`,
         };
       }
+
+      const donorTotalRow = db
+        .prepare(
+          `SELECT COALESCE(SUM(s.on_hand - s.held), 0) as total_avail
+           FROM stock s JOIN batch b ON s.batch_id = b.id
+           WHERE s.node_id = ? AND b.item_id = ? AND b.expiry_date > ?`
+        )
+        .get(prop.from_node, prop.item_id, REFERENCE_DATE) as { total_avail: number };
 
       const donorReorder = db
         .prepare("SELECT rop FROM reorder WHERE node_id = ? AND item_id = ?")
         .get(prop.from_node, prop.item_id) as { rop: number } | undefined;
 
       const donorRop = donorReorder?.rop ?? 0;
-      if (donorAvailable - moveUnits < donorRop) {
+      if (donorTotalRow.total_avail - moveUnits < donorRop) {
         return {
           ok: false,
           statusCode: 409,
-          error: `Transfer would drop donor below reorder point (${donorRop} units)`,
+          error: `Transfer would drop donor total stock below reorder point (${donorRop} units)`,
         };
       }
 
@@ -119,44 +200,12 @@ export function executeTransferDecision(params: {
            last_synced_at = excluded.last_synced_at`
       ).run(prop.to_node, prop.batch_id, moveUnits, nowIso);
 
-      // 3. Recalculate receiver days of cover & proportional stockout risk
-      const receiverTotalRow = db
-        .prepare(
-          `SELECT COALESCE(SUM(s.on_hand - s.held), 0) as total_avail
-           FROM stock s JOIN batch b ON s.batch_id = b.id
-           WHERE s.node_id = ? AND b.item_id = ?`
-        )
-        .get(prop.to_node, prop.item_id) as { total_avail: number };
+      // 3. Recompute receiver & donor risks via Monte Carlo
+      const receiverUpdated = recomputeNodeItemRisk(db, prop.to_node, prop.item_id);
+      recomputeNodeItemRisk(db, prop.from_node, prop.item_id);
 
-      const forecastRow = db
-        .prepare(
-          `SELECT AVG(point) as avg_weekly
-           FROM forecast
-           WHERE node_id = ? AND item_id = ? AND horizon_week <= 4`
-        )
-        .get(prop.to_node, prop.item_id) as { avg_weekly: number | null };
-
-      const existingRisk = db
-        .prepare("SELECT days_of_cover, p_stockout FROM risk WHERE node_id = ? AND item_id = ?")
-        .get(prop.to_node, prop.item_id) as
-        | { days_of_cover: number; p_stockout: number }
-        | undefined;
-
-      const dailyMean =
-        forecastRow?.avg_weekly && forecastRow.avg_weekly > 0
-          ? forecastRow.avg_weekly / 7
-          : 1;
-      const newDaysOfCover = Number((receiverTotalRow.total_avail / dailyMean).toFixed(1));
-      const ratio = moveUnits / prop.units;
-      const newRisk = Number(
-        (prop.risk_before - (prop.risk_before - prop.risk_after) * ratio).toFixed(4)
-      );
-
-      if (existingRisk) {
-        db.prepare(
-          "UPDATE risk SET p_stockout = ?, days_of_cover = ? WHERE node_id = ? AND item_id = ?"
-        ).run(newRisk, newDaysOfCover, prop.to_node, prop.item_id);
-      }
+      const newRisk = receiverUpdated?.pStockout ?? prop.risk_after;
+      const newDaysOfCover = receiverUpdated?.daysOfCover ?? 7;
 
       // 4. Mark proposal approved & audit
       db.prepare("UPDATE transfer_proposal SET status = 'approved', units = ? WHERE id = ?").run(

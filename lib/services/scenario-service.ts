@@ -37,7 +37,7 @@ export function isAreaAffected(nodeArea: string, affectedAreas: string[]): boole
 
 export function runLocalizedScenario(params: ScenarioParams) {
   const db = getDb();
-  const risks = db
+  const allRisks = db
     .prepare(
       `SELECT r.node_id, n.area, r.item_id, r.p_stockout, r.days_of_cover, r.lead_days,
               COALESCE(
@@ -48,8 +48,7 @@ export function runLocalizedScenario(params: ScenarioParams) {
               ) as on_hand
        FROM risk r
        JOIN node n ON n.id = r.node_id
-       ORDER BY r.priority_score DESC
-       LIMIT 40`
+       ORDER BY r.priority_score DESC`
     )
     .all() as {
     node_id: string;
@@ -61,17 +60,46 @@ export function runLocalizedScenario(params: ScenarioParams) {
     on_hand: number;
   }[];
 
-  const beforeAtRisk = risks.filter((r) => r.days_of_cover <= 7).length;
+  const isGlobal =
+    params.affectedAreas.length === 0 ||
+    params.affectedAreas.some((a) => a.trim().toLowerCase() === "all");
+
+  const risks = isGlobal
+    ? allRisks.slice(0, 40)
+    : allRisks.filter((r) => isAreaAffected(r.area, params.affectedAreas)).slice(0, 40);
+
+  const evalPool = risks.length > 0 ? risks : allRisks.slice(0, 40);
+  const beforeAtRisk = evalPool.filter((r) => r.days_of_cover <= 7).length;
   const beforeAvgProb =
-    risks.reduce((a, r) => a + r.p_stockout, 0) / Math.max(1, risks.length);
+    evalPool.reduce((a, r) => a + r.p_stockout, 0) / Math.max(1, evalPool.length);
+
+  const isIdentity =
+    params.demandMultiplier === 1 &&
+    params.leadTimeDeltaDays === 0;
+
+  if (isIdentity) {
+    return {
+      affectedFacilitiesCount: new Set(risks.map((r) => r.node_id)).size,
+      affectedItemsCount: risks.length,
+      totalEvaluated: evalPool.length,
+      horizonDays: params.horizonDays,
+      before: {
+        atRisk7Days: beforeAtRisk,
+        avgStockoutProbPct: Number((beforeAvgProb * 100).toFixed(1)),
+      },
+      after: {
+        atRisk7Days: beforeAtRisk,
+        avgStockoutProbPct: Number((beforeAvgProb * 100).toFixed(1)),
+      },
+    };
+  }
 
   let afterAtRisk = 0;
   let afterProbSum = 0;
   let affectedCount = 0;
   const affectedNodes = new Set<string>();
-  const horizonFactor = Math.max(0.5, params.horizonDays / 14);
 
-  for (const r of risks) {
+  for (const r of evalPool) {
     const affected = isAreaAffected(r.area, params.affectedAreas);
     if (!affected) {
       if (r.days_of_cover <= 7) afterAtRisk++;
@@ -82,15 +110,12 @@ export function runLocalizedScenario(params: ScenarioParams) {
     affectedCount++;
     affectedNodes.add(r.node_id);
     const dailyBase = r.on_hand / Math.max(1, r.days_of_cover);
-    const effectiveLead = Math.max(
-      1,
-      (r.lead_days + params.leadTimeDeltaDays) * horizonFactor
-    );
+    const simLead = Math.max(1, r.lead_days + params.leadTimeDeltaDays);
     const sim = simulateStockout(
       r.on_hand,
       dailyBase * params.demandMultiplier,
       [-0.5, 0, 0.5],
-      [effectiveLead],
+      [simLead],
       300
     );
     if (sim.medianDaysOfCover <= 7) afterAtRisk++;
@@ -100,14 +125,15 @@ export function runLocalizedScenario(params: ScenarioParams) {
   return {
     affectedFacilitiesCount: affectedNodes.size,
     affectedItemsCount: affectedCount,
-    totalEvaluated: risks.length,
+    totalEvaluated: evalPool.length,
+    horizonDays: params.horizonDays,
     before: {
       atRisk7Days: beforeAtRisk,
       avgStockoutProbPct: Number((beforeAvgProb * 100).toFixed(1)),
     },
     after: {
       atRisk7Days: afterAtRisk,
-      avgStockoutProbPct: Number(((afterProbSum / Math.max(1, risks.length)) * 100).toFixed(1)),
+      avgStockoutProbPct: Number(((afterProbSum / Math.max(1, evalPool.length)) * 100).toFixed(1)),
     },
   };
 }

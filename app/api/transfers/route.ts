@@ -4,6 +4,9 @@ import { resolveViewerSession } from "@/lib/security/session";
 import { parseJsonBody } from "@/lib/api/request";
 import { PatchTransferSchema } from "@/lib/validation/schemas";
 import { executeTransferDecision } from "@/lib/services/transfer-service";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
+import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
+import { SEARCH_RATE_LIMIT_MAX, SEARCH_RATE_LIMIT_WINDOW_MS } from "@/lib/config/constants";
 
 export async function GET(req: NextRequest) {
   const session = await resolveViewerSession(req);
@@ -23,7 +26,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
   const session = await resolveViewerSession(req);
+  const rl = checkRateLimit(
+    getClientKey(req, "transfers-mut", session.viewerId),
+    SEARCH_RATE_LIMIT_MAX,
+    SEARCH_RATE_LIMIT_WINDOW_MS
+  );
+  if (!rl.allowed) return rl.response;
+
   const parsed = await parseJsonBody(req, PatchTransferSchema);
   if (!parsed.ok) return parsed.response;
 

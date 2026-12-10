@@ -2,8 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseJsonBody } from "@/lib/api/request";
 import { SessionSwitchSchema } from "@/lib/validation/schemas";
 import { isKnownViewer, signSessionToken } from "@/lib/security/session";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
+import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
+import { SEARCH_RATE_LIMIT_MAX, SEARCH_RATE_LIMIT_WINDOW_MS } from "@/lib/config/constants";
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
+  const rl = checkRateLimit(
+    getClientKey(req, "session"),
+    SEARCH_RATE_LIMIT_MAX,
+    SEARCH_RATE_LIMIT_WINDOW_MS
+  );
+  if (!rl.allowed) return rl.response;
+
   const parsed = await parseJsonBody(req, SessionSwitchSchema);
   if (!parsed.ok) return parsed.response;
 

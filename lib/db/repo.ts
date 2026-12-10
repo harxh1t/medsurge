@@ -60,10 +60,10 @@ export function getCommandCenterData(viewerNodeId: string) {
     JOIN node n ON r.node_id = n.id
     JOIN item i ON r.item_id = i.id
     LEFT JOIN (
-      SELECT b.node_id, b.item_id, SUM(s.on_hand - s.held) as on_hand
+      SELECT s.node_id, b.item_id, SUM(s.on_hand - s.held) as on_hand
       FROM stock s
       JOIN batch b ON s.batch_id = b.id
-      GROUP BY b.node_id, b.item_id
+      GROUP BY s.node_id, b.item_id
     ) st ON st.node_id = r.node_id AND st.item_id = r.item_id
   `;
 
@@ -172,10 +172,10 @@ export function getRiskMatrix(viewerNodeId: string): RiskRow[] {
     JOIN node n ON r.node_id = n.id
     JOIN item i ON r.item_id = i.id
     LEFT JOIN (
-      SELECT b.node_id, b.item_id, SUM(s.on_hand - s.held) as on_hand
+      SELECT s.node_id, b.item_id, SUM(s.on_hand - s.held) as on_hand
       FROM stock s
       JOIN batch b ON s.batch_id = b.id
-      GROUP BY b.node_id, b.item_id
+      GROUP BY s.node_id, b.item_id
     ) st ON st.node_id = r.node_id AND st.item_id = r.item_id
   `;
   if (viewerNodeId === "analyst") {
@@ -265,7 +265,7 @@ export function getTransferProposals(viewerNodeId: string) {
            fn.name as from_name, fn.area as from_area, fn.lat as from_lat, fn.lng as from_lng,
            tn.name as to_name, tn.area as to_area, tn.lat as to_lat, tn.lng as to_lng,
            b.batch_no, b.expiry_date,
-           COALESCE((SELECT SUM(s.on_hand - s.held) FROM stock s JOIN batch b2 ON s.batch_id = b2.id WHERE b2.node_id = tp.from_node AND b2.item_id = tp.item_id), 0) as donor_stock_now,
+           COALESCE((SELECT SUM(s.on_hand - s.held) FROM stock s JOIN batch b2 ON s.batch_id = b2.id WHERE s.node_id = tp.from_node AND b2.item_id = tp.item_id), 0) as donor_stock_now,
            COALESCE((SELECT rop FROM reorder r2 WHERE r2.node_id = tp.from_node AND r2.item_id = tp.item_id), 15) as donor_rop
     FROM transfer_proposal tp
     JOIN item i ON tp.item_id = i.id
@@ -294,7 +294,7 @@ export function getExpiryBatches(viewerNodeId: string) {
   const db = getDb();
   const isAnalyst = viewerNodeId === "analyst";
   const base = `
-    SELECT ef.*, b.item_id, b.node_id, b.batch_no, b.expiry_date, b.mrp,
+    SELECT ef.*, b.item_id, s.node_id, b.batch_no, b.expiry_date, b.mrp,
            s.on_hand, s.held, (s.on_hand - s.held) as available_units,
            i.brand_name, i.salt_composition, i.criticality,
            n.name as node_name, n.area
@@ -302,7 +302,7 @@ export function getExpiryBatches(viewerNodeId: string) {
     JOIN batch b ON ef.batch_id = b.id
     JOIN stock s ON b.id = s.batch_id
     JOIN item i ON b.item_id = i.id
-    JOIN node n ON b.node_id = n.id
+    JOIN node n ON s.node_id = n.id
     WHERE ef.days_to_expiry <= 90 AND s.on_hand > 0
   `;
   if (isAnalyst) {
@@ -310,7 +310,7 @@ export function getExpiryBatches(viewerNodeId: string) {
   }
   return toPlainList(
     db
-      .prepare(`${base} AND b.node_id = ? ORDER BY ef.days_to_expiry ASC, ef.sell_through_prob ASC`)
+      .prepare(`${base} AND s.node_id = ? ORDER BY ef.days_to_expiry ASC, ef.sell_through_prob ASC`)
       .all(viewerNodeId)
   );
 }
@@ -322,7 +322,7 @@ export function getProcurementPlan(viewerNodeId: string) {
     SELECT ro.*, r.days_of_cover, r.p_stockout, r.expected_shortfall_units, r.lead_days, r.cause_code,
            i.brand_name, i.salt_composition, i.criticality,
            n.name as node_name, n.area,
-           COALESCE((SELECT SUM(s.on_hand - s.held) FROM stock s JOIN batch b ON s.batch_id = b.id WHERE b.node_id = ro.node_id AND b.item_id = ro.item_id), 0) as on_hand,
+           COALESCE((SELECT SUM(s.on_hand - s.held) FROM stock s JOIN batch b ON s.batch_id = b.id WHERE s.node_id = ro.node_id AND b.item_id = ro.item_id), 0) as on_hand,
            COALESCE((SELECT SUM(tp.units) FROM transfer_proposal tp WHERE tp.to_node = ro.node_id AND tp.item_id = ro.item_id AND tp.status IN ('proposed', 'approved')), 0) as covered_by_transfer
     FROM reorder ro
     JOIN risk r ON ro.node_id = r.node_id AND ro.item_id = r.item_id

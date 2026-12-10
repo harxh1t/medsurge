@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import { getDb } from "@/lib/db/client";
 import { appendAuditLog, getProcurementPlan } from "@/lib/db/repo";
 import { phraseFromFacts } from "@/lib/ai/gemini";
 import { parseJsonBody } from "@/lib/api/request";
+import { ProcurementOrderSchema } from "@/lib/validation/schemas";
 import { resolveViewerSession } from "@/lib/security/session";
 import { canActForFacility, forbiddenResponse } from "@/lib/security/authorization";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import { AI_RATE_LIMIT_MAX, AI_RATE_LIMIT_WINDOW_MS } from "@/lib/config/constants";
-
-const ProcurementBodySchema = z.object({
-  nodeId: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9_:-]+$/),
-  itemId: z.string().trim().min(1).max(80).regex(/^[a-zA-Z0-9_:-]+$/),
-});
 
 export async function GET(req: NextRequest) {
   const session = await resolveViewerSession(req);
@@ -32,6 +28,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
   const session = await resolveViewerSession(req);
   const rl = checkRateLimit(
     getClientKey(req, "procurement", session.viewerId),
@@ -40,7 +39,7 @@ export async function POST(req: NextRequest) {
   );
   if (!rl.allowed) return rl.response;
 
-  const parsed = await parseJsonBody(req, ProcurementBodySchema);
+  const parsed = await parseJsonBody(req, ProcurementOrderSchema);
   if (!parsed.ok) return parsed.response;
 
   if (!canActForFacility(session, parsed.data.nodeId)) {

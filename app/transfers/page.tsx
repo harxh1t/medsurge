@@ -1,12 +1,11 @@
-import { cookies } from "next/headers";
 import { getTransferProposals } from "@/lib/db/repo";
+import { resolveViewerSession } from "@/lib/security/session";
 import { TransfersClient } from "./TransfersClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function TransfersPage() {
-  const cookieStore = await cookies();
-  const viewerId = cookieStore.get("medsurge_viewer")?.value || "analyst";
+  const { viewerId } = await resolveViewerSession();
   const all = getTransferProposals(viewerId) as Record<string, unknown>[];
 
   const proposed = all.filter((t) => t.status === "proposed");

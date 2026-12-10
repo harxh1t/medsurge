@@ -9,17 +9,50 @@ export async function parseJsonBody<T extends z.ZodTypeAny>(
   | { ok: true; data: z.infer<T> }
   | { ok: false; response: NextResponse }
 > {
-  let rawText: string;
-  try {
-    rawText = await req.text();
-  } catch {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: "Unable to read request body" }, { status: 400 }),
-    };
+  const declaredLen = req.headers.get("content-length");
+  if (declaredLen !== null) {
+    const parsedLen = Number(declaredLen);
+    if (Number.isFinite(parsedLen) && parsedLen > MAX_JSON_BODY_BYTES) {
+      return {
+        ok: false,
+        response: NextResponse.json({ ok: false, error: "Request payload too large" }, { status: 413 }),
+      };
+    }
   }
 
-  if (rawText.length > MAX_JSON_BODY_BYTES) {
+  let rawBytes = 0;
+  const chunks: Uint8Array[] = [];
+  if (req.body) {
+    const reader = req.body.getReader();
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          rawBytes += value.byteLength;
+          if (rawBytes > MAX_JSON_BODY_BYTES) {
+            await reader.cancel().catch(() => undefined);
+            return {
+              ok: false,
+              response: NextResponse.json(
+                { ok: false, error: "Request payload too large" },
+                { status: 413 }
+              ),
+            };
+          }
+          chunks.push(value);
+        }
+      }
+    } catch {
+      return {
+        ok: false,
+        response: NextResponse.json({ ok: false, error: "Unable to read request body" }, { status: 400 }),
+      };
+    }
+  }
+
+  const rawText = Buffer.concat(chunks).toString("utf-8");
+  if (Buffer.byteLength(rawText, "utf8") > MAX_JSON_BODY_BYTES) {
     return {
       ok: false,
       response: NextResponse.json({ ok: false, error: "Request payload too large" }, { status: 413 }),

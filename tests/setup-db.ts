@@ -66,7 +66,9 @@ db.exec(`
     ('bat-fac-b-x', 45, 0.40, 60, 'transfer');
 
   INSERT OR IGNORE INTO transfer_proposal (id, item_id, from_node, to_node, batch_id, units, distance_km, eta_min, shelf_life_on_arrival_days, risk_before, risk_after, benefit_score, cost_score, status, reject_reason) VALUES
-    ('tr-worked-b-a', 'med-x', 'fac-b', 'fac-a', 'bat-fac-b-x', 30, 6.2, 22, 44, 0.88, 0.04, 4.2, 1.0, 'proposed', NULL);
+    ('tr-worked-b-a', 'med-x', 'fac-b', 'fac-a', 'bat-fac-b-x', 30, 6.2, 22, 44, 0.88, 0.04, 4.2, 1.0, 'proposed', NULL),
+    ('tr-rej-1', 'med-x', 'fac-c', 'fac-a', 'bat-fac-c-x', 0, 14.5, 42, 175, 0.88, 0.88, 0.0, 1.0, 'rejected_constraint', 'Donor below reorder point headroom'),
+    ('tr-rej-2', 'itm-insulin-1', 'whs-central-1', 'ret-hebbal-hosp', 'bat-00001', 0, 45.2, 95, 170, 0.82, 0.82, 0.0, 1.0, 'rejected_constraint', 'Exceeds 40 km lateral transfer radius');
 
   INSERT OR IGNORE INTO evidence (subject_type, subject_id, reason_code, reason_text, numbers_json) VALUES
     ('risk', 'ret-hebbal-hosp::itm-insulin-1', 'supplier_delay', 'Supplier delay at Hebbal', '{"nodeName":"Hebbal Hospital Pharmacy","itemName":"Human Mixtard 40IU","daysOfCover":4,"pStockout":0.82,"expectedShortfall":8,"causeCode":"supplier_delay","onHand":7,"rop":22,"leadDays":5.5}'),

@@ -2,6 +2,8 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { switchPersonaSession } from "@/lib/security/client-session";
 import { KpiTile, Card, Badge, Button } from "@/components/ui/Primitives";
 import { BangaloreMap, type MapNode } from "@/components/BangaloreMap";
 import { EvidenceDrawer } from "@/components/EvidenceDrawer";
@@ -27,6 +29,7 @@ export function CommandCenterClient({
   actNow,
   mapNodes,
 }: CommandCenterClientProps) {
+  const router = useRouter();
   const [drawerSubject, setDrawerSubject] = useState<string | null>(null);
   const [simClockDays, setSimClockDays] = useState(0);
   const [workedExampleOpen, setWorkedExampleOpen] = useState(false);
@@ -61,10 +64,11 @@ export function CommandCenterClient({
     }
   };
 
-  const triggerWorkedExample = () => {
-    document.cookie = `medsurge_viewer=${encodeURIComponent("fac-a")}; path=/; max-age=86400`;
+  const triggerWorkedExample = async () => {
+    await switchPersonaSession("fac-a");
     setWorkedExampleOpen(true);
     setDrawerSubject("fac-a::med-x");
+    router.refresh();
   };
 
   return (

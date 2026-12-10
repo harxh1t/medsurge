@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import { AppShell } from "@/components/AppShell";
+import { resolveViewerSession } from "@/lib/security/session";
 
 const geistSans = localFont({
   src: "./fonts/Geist-Variable.woff2",
@@ -27,8 +27,7 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const viewerId = cookieStore.get("medsurge_viewer")?.value || "analyst";
+  const { viewerId } = await resolveViewerSession();
 
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>

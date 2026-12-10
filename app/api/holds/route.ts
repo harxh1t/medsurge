@@ -3,6 +3,9 @@ import { parseJsonBody } from "@/lib/api/request";
 import { CreateHoldSchema, PatchHoldSchema } from "@/lib/validation/schemas";
 import { resolveViewerSession } from "@/lib/security/session";
 import { canActForFacility, forbiddenResponse } from "@/lib/security/authorization";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
+import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
+import { SEARCH_RATE_LIMIT_MAX, SEARCH_RATE_LIMIT_WINDOW_MS } from "@/lib/config/constants";
 import {
   createHold,
   confirmHold,
@@ -17,7 +20,17 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
   const session = await resolveViewerSession(req);
+  const rl = checkRateLimit(
+    getClientKey(req, "holds-mut", session.viewerId),
+    SEARCH_RATE_LIMIT_MAX,
+    SEARCH_RATE_LIMIT_WINDOW_MS
+  );
+  if (!rl.allowed) return rl.response;
+
   const parsed = await parseJsonBody(req, CreateHoldSchema);
   if (!parsed.ok) return parsed.response;
 
@@ -46,7 +59,17 @@ export async function POST(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
   const session = await resolveViewerSession(req);
+  const rl = checkRateLimit(
+    getClientKey(req, "holds-mut", session.viewerId),
+    SEARCH_RATE_LIMIT_MAX,
+    SEARCH_RATE_LIMIT_WINDOW_MS
+  );
+  if (!rl.allowed) return rl.response;
+
   const parsed = await parseJsonBody(req, PatchHoldSchema);
   if (!parsed.ok) return parsed.response;
 

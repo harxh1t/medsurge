@@ -78,7 +78,7 @@ describe("Security & Integrity Regressions", () => {
     const unauth = executeTransferDecision({
       proposalId: "tr-worked-b-a",
       action: "approve",
-      session: { viewerId: "ret-yelahanka", isAnalyst: false, authenticated: true },
+      session: { viewerId: "ret-yelahanka", isAnalyst: false, authenticated: true, mode: "authenticated" },
     });
     expect(unauth.ok).toBe(false);
     expect(unauth.statusCode).toBe(403);
@@ -88,7 +88,7 @@ describe("Security & Integrity Regressions", () => {
       proposalId: "tr-worked-b-a",
       action: "approve",
       requestedUnits: 45,
-      session: { viewerId: "analyst", isAnalyst: true, authenticated: true },
+      session: { viewerId: "analyst", isAnalyst: true, authenticated: true, mode: "authenticated" },
     });
     expect(overQty.ok).toBe(false);
     expect(overQty.statusCode).toBe(400);
@@ -98,7 +98,7 @@ describe("Security & Integrity Regressions", () => {
       proposalId: "tr-worked-b-a",
       action: "approve",
       requestedUnits: 30,
-      session: { viewerId: "fac-a", isAnalyst: false, authenticated: true },
+      session: { viewerId: "fac-a", isAnalyst: false, authenticated: true, mode: "authenticated" },
     });
     expect(approved.ok).toBe(true);
     expect(approved.units).toBe(30);
@@ -132,12 +132,58 @@ describe("Security & Integrity Regressions", () => {
     expect(nonexistentArea.after.avgStockoutProbPct).toBe(
       nonexistentArea.before.avgStockoutProbPct
     );
+
+    const identity = runLocalizedScenario({
+      demandMultiplier: 1.0,
+      leadTimeDeltaDays: 0,
+      affectedAreas: ["All"],
+      horizonDays: 30,
+    });
+    expect(identity.after.avgStockoutProbPct).toBe(identity.before.avgStockoutProbPct);
+    expect(identity.after.atRisk7Days).toBe(identity.before.atRisk7Days);
   });
 
-  it("signs and verifies session tokens and rejects tampering", () => {
+  it("signs and verifies session tokens and rejects tampering or expiration", () => {
     const token = signSessionToken("ret-hebbal-hosp");
     expect(verifySessionToken(token)).toBe("ret-hebbal-hosp");
     expect(verifySessionToken(`${token}tampered`)).toBeNull();
     expect(verifySessionToken("invalid.token")).toBeNull();
+
+    const expiredToken = signSessionToken("ret-hebbal-hosp", -1000);
+    expect(verifySessionToken(expiredToken)).toBeNull();
+  });
+
+  it("rejects cross-origin and non-JSON mutation requests at API handler boundary", async () => {
+    const { NextRequest } = await import("next/server");
+    const { verifyMutationSecurity } = await import("../lib/security/csrf");
+
+    const badContentType = new NextRequest("http://localhost:3000/api/holds", {
+      method: "POST",
+      headers: { "content-type": "text/plain", host: "localhost:3000" },
+      body: "{}",
+    });
+    expect(verifyMutationSecurity(badContentType)?.status).toBe(415);
+
+    const badOrigin = new NextRequest("http://localhost:3000/api/holds", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        origin: "https://evil.example",
+      },
+      body: "{}",
+    });
+    expect(verifyMutationSecurity(badOrigin)?.status).toBe(403);
+
+    const okReq = new NextRequest("http://localhost:3000/api/holds", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+      },
+      body: "{}",
+    });
+    expect(verifyMutationSecurity(okReq)).toBeNull();
   });
 });

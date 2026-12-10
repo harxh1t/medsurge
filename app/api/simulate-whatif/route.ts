@@ -2,9 +2,25 @@ import { NextRequest, NextResponse } from "next/server";
 import { simulateStockout } from "@/lib/algo/montecarlo";
 import { parseJsonBody } from "@/lib/api/request";
 import { WhatIfSimSchema } from "@/lib/validation/schemas";
-import { MONTE_CARLO_TRIALS } from "@/lib/config/constants";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
+import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
+import {
+  AI_RATE_LIMIT_MAX,
+  AI_RATE_LIMIT_WINDOW_MS,
+  MONTE_CARLO_TRIALS,
+} from "@/lib/config/constants";
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
+  const rl = checkRateLimit(
+    getClientKey(req, "simulate-whatif"),
+    AI_RATE_LIMIT_MAX,
+    AI_RATE_LIMIT_WINDOW_MS
+  );
+  if (!rl.allowed) return rl.response;
+
   const parsed = await parseJsonBody(req, WhatIfSimSchema);
   if (!parsed.ok) return parsed.response;
 

@@ -1,12 +1,11 @@
-import { cookies } from "next/headers";
 import { getCommandCenterData, getViewerNode } from "@/lib/db/repo";
+import { resolveViewerSession } from "@/lib/security/session";
 import { CommandCenterClient } from "./CommandCenterClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function CommandCenterPage() {
-  const cookieStore = await cookies();
-  const viewerId = cookieStore.get("medsurge_viewer")?.value || "analyst";
+  const { viewerId } = await resolveViewerSession();
   const node = getViewerNode(viewerId);
   const viewerName =
     viewerId === "analyst" ? "Platform Analyst (All Nodes)" : node?.name ?? viewerId;

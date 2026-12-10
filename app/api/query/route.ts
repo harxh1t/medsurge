@@ -3,6 +3,7 @@ import { parseNaturalLanguageQuery } from "@/lib/ai/query-schema";
 import { parseJsonBody } from "@/lib/api/request";
 import { QueryRequestSchema } from "@/lib/validation/schemas";
 import { resolveViewerSession } from "@/lib/security/session";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import {
   AI_RATE_LIMIT_MAX,
@@ -17,6 +18,9 @@ import {
 } from "@/lib/db/repo";
 
 export async function POST(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
   const session = await resolveViewerSession(req);
   const rl = checkRateLimit(
     getClientKey(req, "query", session.viewerId),

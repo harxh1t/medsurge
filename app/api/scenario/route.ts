@@ -1,31 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { z } from "zod";
 import {
   parseScenarioSentence,
   clampScenarioParams,
   ScenarioInputSchema,
 } from "@/lib/ai/scenario-schema";
 import { parseJsonBody } from "@/lib/api/request";
+import { ScenarioRequestSchema } from "@/lib/validation/schemas";
 import { resolveViewerSession } from "@/lib/security/session";
+import { verifyMutationSecurity } from "@/lib/security/csrf";
 import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
 import { runLocalizedScenario } from "@/lib/services/scenario-service";
 import {
   AI_RATE_LIMIT_MAX,
   AI_RATE_LIMIT_WINDOW_MS,
-  MAX_AI_INPUT_LENGTH,
 } from "@/lib/config/constants";
 
-const ScenarioBodySchema = z
-  .object({
-    sentence: z.string().trim().max(MAX_AI_INPUT_LENGTH).optional(),
-    demandMultiplier: z.number().finite().optional(),
-    leadTimeDeltaDays: z.number().finite().optional(),
-    affectedAreas: z.array(z.string().trim().max(60)).max(20).optional(),
-    horizonDays: z.number().int().finite().optional(),
-  })
-  .strict();
-
 export async function POST(req: NextRequest) {
+  const csrfErr = verifyMutationSecurity(req);
+  if (csrfErr) return csrfErr;
+
   const session = await resolveViewerSession(req);
   const rl = checkRateLimit(
     getClientKey(req, "scenario", session.viewerId),
@@ -34,7 +27,7 @@ export async function POST(req: NextRequest) {
   );
   if (!rl.allowed) return rl.response;
 
-  const parsedBody = await parseJsonBody(req, ScenarioBodySchema);
+  const parsedBody = await parseJsonBody(req, ScenarioRequestSchema);
   if (!parsedBody.ok) return parsedBody.response;
   const body = parsedBody.data;
 

@@ -7,23 +7,29 @@ export interface ViewerSession {
   viewerId: string;
   isAnalyst: boolean;
   authenticated: boolean;
+  mode: "demo" | "authenticated";
 }
 
 const VALID_ID_REGEX = /^[a-z0-9-]{2,64}$/;
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+let ephemeralSecret: string | null = null;
 
 function getSessionSecret(): string {
-  return (
-    process.env.MEDSURGE_SESSION_SECRET ||
-    crypto
-      .createHash("sha256")
-      .update(`medsurge-demo-${process.cwd()}`)
-      .digest("hex")
-  );
+  const configured = process.env.MEDSURGE_SESSION_SECRET?.trim();
+  if (configured && configured.length >= 16) {
+    return configured;
+  }
+  if (!ephemeralSecret) {
+    ephemeralSecret = crypto.randomBytes(32).toString("hex");
+  }
+  return ephemeralSecret;
 }
 
-export function signSessionToken(viewerId: string): string {
+export function signSessionToken(viewerId: string, ttlMs = SESSION_TTL_MS): string {
+  const now = Date.now();
   const payload = Buffer.from(
-    JSON.stringify({ v: viewerId, iat: Date.now() }),
+    JSON.stringify({ v: viewerId, iat: now, exp: now + ttlMs }),
     "utf-8"
   ).toString("base64url");
   const sig = crypto
@@ -35,8 +41,11 @@ export function signSessionToken(viewerId: string): string {
 
 export function verifySessionToken(token: string | undefined): string | null {
   if (!token || !token.includes(".")) return null;
-  const [payload, sig] = token.split(".");
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [payload, sig] = parts;
   if (!payload || !sig) return null;
+
   const expected = crypto
     .createHmac("sha256", getSessionSecret())
     .update(payload)
@@ -44,11 +53,24 @@ export function verifySessionToken(token: string | undefined): string | null {
   const a = Buffer.from(sig);
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+
   try {
     const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf-8")) as {
-      v?: string;
+      v?: unknown;
+      iat?: unknown;
+      exp?: unknown;
     };
-    return typeof parsed.v === "string" && isKnownViewer(parsed.v) ? parsed.v : null;
+    if (
+      typeof parsed.v !== "string" ||
+      typeof parsed.iat !== "number" ||
+      typeof parsed.exp !== "number"
+    ) {
+      return null;
+    }
+    if (parsed.exp <= Date.now() || parsed.iat > Date.now() + 60_000) {
+      return null;
+    }
+    return isKnownViewer(parsed.v) ? parsed.v : null;
   } catch {
     return null;
   }
@@ -76,6 +98,7 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
       viewerId: signedId,
       isAnalyst: signedId === "analyst",
       authenticated: true,
+      mode: "authenticated",
     };
   }
 
@@ -85,6 +108,7 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
       viewerId: queryViewer,
       isAnalyst: queryViewer === "analyst",
       authenticated: false,
+      mode: "demo",
     };
   }
 
@@ -94,6 +118,7 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
       viewerId: cookieViewer,
       isAnalyst: cookieViewer === "analyst",
       authenticated: false,
+      mode: "demo",
     };
   }
 
@@ -101,5 +126,6 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
     viewerId: "analyst",
     isAnalyst: true,
     authenticated: false,
+    mode: "demo",
   };
 }

@@ -73,7 +73,11 @@ export const QueryRequestSchema = z
 
 export const ScenarioRequestSchema = z
   .object({
-    sentence: z.string().trim().min(3).max(MAX_AI_INPUT_LENGTH),
+    sentence: z.string().trim().max(MAX_AI_INPUT_LENGTH).optional(),
+    demandMultiplier: z.number().finite().optional(),
+    leadTimeDeltaDays: z.number().finite().optional(),
+    affectedAreas: z.array(z.string().trim().max(60)).max(20).optional(),
+    horizonDays: z.number().int().finite().optional(),
   })
   .strict();
 

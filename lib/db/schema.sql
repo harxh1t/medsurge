@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS transfer_proposal (
   from_node TEXT NOT NULL REFERENCES node(id),
   to_node TEXT NOT NULL REFERENCES node(id),
   batch_id TEXT NOT NULL REFERENCES batch(id),
-  units INTEGER NOT NULL CHECK (units > 0),
+  units INTEGER NOT NULL CHECK ((status IN ('proposed', 'approved') AND units > 0) OR (status IN ('rejected', 'rejected_constraint') AND units >= 0)),
   distance_km REAL NOT NULL,
   eta_min INTEGER NOT NULL,
   shelf_life_on_arrival_days INTEGER NOT NULL,
