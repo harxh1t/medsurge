@@ -2,9 +2,9 @@
 
 ## Session & Mode Separation
 
-- **Interactive Demo Mode (`mode: "demo"`):** Designed for unauthenticated evaluation over synthetic Bangalore pharmacy data. Switching personas issues an HMAC-SHA256 signed `HttpOnly; SameSite=Lax` cookie (`medsurge_session`) with a 24-hour `exp` claim (`signedDemo: true`, `authenticated: false`).
+- **Interactive Demo Mode (`mode: "demo"`):** Demo personas are self-selectable. There is no real authentication. Production would use OIDC or SSO. Switching personas issues an HMAC-SHA256 signed `HttpOnly; SameSite=Lax` cookie (`medsurge_session`) with a 24-hour `exp` claim (`signedDemo: true`, `authenticated: false`). Default demo sessions start on `analyst` (unless `DEMO_ACCESS_CODE` is configured, in which case switching to `analyst` requires a matching access code). Unsigned requests default to `anonymous` with no facility-scoped SSR or API data.
 - **Signing Secret:** Configure `MEDSURGE_SESSION_SECRET` (minimum 32 random characters) in production; startup throws if missing or shorter than 32 characters in `NODE_ENV === "production"`. In local dev/test, an ephemeral per-process CSPRNG secret (`crypto.randomBytes(32)`) is generated.
-- **Rate Limiting:** Sliding-window rate limits are stored in bounded process memory (`MAX_RATE_LIMIT_BUCKETS = 5000`), which resets on restart and is per-instance. Proxy IP headers (`x-real-ip`, `x-forwarded-for`) are trusted only when `TRUST_PROXY=1`.
+- **Rate Limiting:** Sliding-window rate limits are stored in bounded process memory (`MAX_RATE_LIMIT_BUCKETS = 5000`), which resets on restart and is per-instance. Signed requests are keyed by `viewerId`; anonymous requests share a global `anon` bucket unless `TRUST_PROXY=1` is set behind a trusted reverse proxy (`x-real-ip` / `x-forwarded-for`).
 - **Facility Authorization:** Mutations (`POST/PATCH /api/holds`, `PATCH /api/transfers`, `POST /api/expiry`, `POST /api/procurement`) enforce `Content-Type: application/json`, same-origin CSRF verification, and facility ownership (`canActForFacility`, `canModifyHold`, `canApproveTransfer`).
 
 ## Inventory & Privacy Guarantees

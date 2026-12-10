@@ -15,7 +15,9 @@ const VALID_ID_REGEX = /^[a-z0-9-]{2,64}$/;
 const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MIN_SECRET_LENGTH = 32;
 
-let ephemeralSecret: string | null = null;
+const globalForSession = globalThis as typeof globalThis & {
+  __medsurgeDevSessionSecret?: string;
+};
 
 export function getSessionSecret(): string {
   const configured = process.env.MEDSURGE_SESSION_SECRET?.trim();
@@ -27,10 +29,10 @@ export function getSessionSecret(): string {
       `MEDSURGE_SESSION_SECRET must be set to at least ${MIN_SECRET_LENGTH} characters in production`
     );
   }
-  if (!ephemeralSecret) {
-    ephemeralSecret = crypto.randomBytes(32).toString("hex");
+  if (!globalForSession.__medsurgeDevSessionSecret) {
+    globalForSession.__medsurgeDevSessionSecret = crypto.randomBytes(32).toString("hex");
   }
-  return ephemeralSecret;
+  return globalForSession.__medsurgeDevSessionSecret;
 }
 
 export function signSessionToken(viewerId: string, ttlMs = SESSION_TTL_MS): string {
@@ -122,10 +124,10 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
 }
 
 /**
- * Used only by read-only SSR page shells so initial browser page loads render
- * the synthetic demo overview before the client obtains a signed demo session cookie.
+ * Resolves the signed demo viewer for SSR pages; defaults to "anonymous" when unsigned
+ * so unauthenticated requests never receive facility-scoped data in SSR HTML.
  */
 export async function resolvePageViewerId(): Promise<string> {
   const session = await resolveViewerSession();
-  return session.signedDemo ? session.viewerId : "analyst";
+  return session.signedDemo ? session.viewerId : "anonymous";
 }

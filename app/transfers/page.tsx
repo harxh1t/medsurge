@@ -15,9 +15,9 @@ export default async function TransfersPage() {
   return (
     <TransfersClient
       viewerId={viewerId}
-      initialProposed={proposed as never[]}
-      initialApproved={approved as never[]}
-      initialRejected={rejected as never[]}
+      initialProposed={proposed}
+      initialApproved={approved}
+      initialRejected={rejected}
     />
   );
 }

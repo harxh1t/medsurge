@@ -256,8 +256,9 @@ describe("Security & Integrity Regressions", () => {
     const prevTrust = process.env.TRUST_PROXY;
     try {
       delete process.env.TRUST_PROXY;
-      expect(getClientIp(req)).toBe("localhost");
-      expect(getClientKey(req, "risk", "anonymous")).toBe("risk:ip:localhost");
+      expect(getClientIp(req)).toBe("anon");
+      expect(getClientKey(req, "risk", "anonymous")).toBe("risk:ip:anon");
+      expect(getClientKey(req, "risk", "ret-hebbal-hosp")).toBe("risk:viewer:ret-hebbal-hosp");
 
       process.env.TRUST_PROXY = "1";
       expect(getClientIp(req)).toBe("1.2.3.4");

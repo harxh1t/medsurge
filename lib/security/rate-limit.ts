@@ -16,15 +16,15 @@ export function getClientIp(req: NextRequest): string {
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
     if (realIp) return realIp;
   }
-  return req.headers.get("host")?.split(":")[0] || "local";
+  return "anon";
 }
 
 export function getClientKey(req: NextRequest, scope: string, signedViewerId?: string): string {
-  const clientIp = getClientIp(req);
-  if (!signedViewerId || signedViewerId === "anonymous") {
-    return `${scope}:ip:${clientIp}`;
+  if (signedViewerId && signedViewerId !== "anonymous") {
+    return `${scope}:viewer:${signedViewerId}`;
   }
-  return `${scope}:${signedViewerId}:${clientIp}`;
+  const clientIp = getClientIp(req);
+  return `${scope}:ip:${clientIp}`;
 }
 
 export function checkRateLimit(

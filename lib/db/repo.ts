@@ -195,7 +195,11 @@ export function getRiskMatrix(viewerNodeId: string): RiskRow[] {
   );
 }
 
-export function getStockoutDetail(viewerNodeId: string, nodeId: string, itemId: string) {
+export function getStockoutDetail(
+  viewerNodeId: string,
+  nodeId: string,
+  itemId: string
+): import("@/lib/types/domain").StockoutDetail | null {
   // Enforce viewerNodeId scoping
   const scopedNodeId = viewerNodeId === "analyst" ? nodeId : viewerNodeId;
   const db = getDb();
@@ -208,31 +212,31 @@ export function getStockoutDetail(viewerNodeId: string, nodeId: string, itemId: 
        JOIN item i ON r.item_id = i.id
        WHERE r.node_id = ? AND r.item_id = ?`
     )
-    .get(scopedNodeId, itemId) as Record<string, unknown> | undefined;
+    .get(scopedNodeId, itemId) as import("@/lib/types/domain").StockoutDetail["risk"] | undefined;
 
   if (!risk) return null;
 
   const profile = db
     .prepare("SELECT * FROM demand_profile WHERE node_id = ? AND item_id = ?")
-    .get(scopedNodeId, itemId);
+    .get(scopedNodeId, itemId) as import("@/lib/types/domain").StockoutDetail["profile"];
 
   const weekly = db
     .prepare(
       "SELECT week_start, units, censored FROM sales_weekly WHERE node_id = ? AND item_id = ? ORDER BY week_start ASC"
     )
-    .all(scopedNodeId, itemId) as { week_start: string; units: number; censored: number }[];
+    .all(scopedNodeId, itemId) as import("@/lib/types/domain").StockoutDetail["weekly"];
 
   const forecast = db
     .prepare(
       "SELECT horizon_week, point, lo, hi, method, backtest_mape FROM forecast WHERE node_id = ? AND item_id = ? ORDER BY horizon_week ASC"
     )
-    .all(scopedNodeId, itemId);
+    .all(scopedNodeId, itemId) as import("@/lib/types/domain").StockoutDetail["forecast"];
 
   return {
     risk: toPlain(risk),
     profile: profile ? toPlain(profile) : null,
     weekly: toPlainList(weekly.slice(-52)),
-    forecast: toPlainList(forecast as unknown[]),
+    forecast: toPlainList(forecast),
   };
 }
 

@@ -5,6 +5,7 @@ import {
   HOLD_DURATION_MINUTES,
   MAX_HOLD_UNITS,
   REFERENCE_DATE,
+  now,
 } from "@/lib/config/constants";
 
 export interface CreateHoldInput {
@@ -31,7 +32,7 @@ export interface HoldResult {
 
 export function sweepExpiredHolds(): number {
   const db = getDb();
-  const nowIso = new Date().toISOString();
+  const nowIso = now().toISOString();
   let count = 0;
 
   runInTransaction(
@@ -143,9 +144,10 @@ export function createHold(input: CreateHoldInput): HoldResult {
       }
 
       const holdId = `hld-${crypto.randomUUID()}`;
-      const createdAt = new Date().toISOString();
+      const currentNow = now();
+      const createdAt = currentNow.toISOString();
       const expiresAt = new Date(
-        Date.now() + HOLD_DURATION_MINUTES * 60 * 1000
+        currentNow.getTime() + HOLD_DURATION_MINUTES * 60 * 1000
       ).toISOString();
 
       db.prepare(
@@ -196,7 +198,7 @@ export function confirmHold(
   isAnalyst = false
 ): { ok: boolean; statusCode?: number; error?: string } {
   const db = getDb();
-  const nowIso = new Date().toISOString();
+  const nowIso = now().toISOString();
 
   return runInTransaction(
     db,

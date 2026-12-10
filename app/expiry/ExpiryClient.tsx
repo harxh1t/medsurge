@@ -71,9 +71,9 @@ export function ExpiryClient({
           risk={totalAtRisk > 0 ? "critical" : "healthy"}
         />
         <KpiTile
-          label="3-Year Saved / Written Off"
+          label="3-Year Benchmark (Illustrative)"
           value="1,480 / 310"
-          sublabel="82.7% waste prevented via early action"
+          sublabel="82.7% illustrative waste prevented"
           risk="healthy"
         />
       </div>

@@ -84,5 +84,6 @@ export const ScenarioRequestSchema = z
 export const SessionSwitchSchema = z
   .object({
     viewerId: safeId,
+    accessCode: z.string().max(128).optional(),
   })
   .strict();

@@ -3,24 +3,7 @@
 import React, { useState } from "react";
 import { KpiTile, Badge, Button } from "@/components/ui/Primitives";
 import { DataTable } from "@/components/ui/Table";
-
-interface ProcurementRow {
-  node_id: string;
-  node_name: string;
-  item_id: string;
-  brand_name: string;
-  criticality: string;
-  rop: number;
-  order_up_to: number;
-  suggested_qty: number;
-  order_by_date: string;
-  service_level: number;
-  on_hand: number;
-  lead_days: number;
-  days_of_cover: number;
-  cause_code: string;
-  covered_by_transfer: number;
-}
+import type { ProcurementPlanRow as ProcurementRow } from "@/lib/types/domain";
 
 export function ProcurementClient({
   rows,

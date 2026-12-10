@@ -78,7 +78,7 @@ flowchart TD
 
 ## How to Use the Website & How Everything Connects
 
-Every screen in MedSurge reads from the same SQLite state (`medsurge.db`) scoped to the active **Persona** (`medsurge_viewer` cookie, defaulting to `analyst`), and every risk number connects directly into the **Decision Brief** and **Redistribution / Hold** workflows.
+Every screen in MedSurge reads from the same SQLite state (`medsurge.db`) scoped to the active signed **Persona** (`medsurge_session` `HttpOnly` cookie, defaulting to `analyst` in interactive demo mode), and every risk number connects directly into the **Decision Brief** and **Redistribution / Hold** workflows. Demo personas are self-selectable. There is no real authentication. Production would use OIDC or SSO.
 
 ```mermaid
 flowchart LR
@@ -93,7 +93,7 @@ flowchart LR
 ```
 
 ### 1. Top Bar & Persona Switching (Every App Screen)
-- **Persona Switcher:** Switch between `Platform Analyst` (all 33 nodes aggregated, default) and individual facilities (`Hebbal Hospital Pharmacy`, `Yelahanka Chemist`, `Facility A`, `Central Belt Wholesaler 1`, `North Bangalore Stockist`). Switching updates the `medsurge_viewer` cookie and scopes every table, KPI, heatmap, and query to that node.
+- **Persona Switcher:** Switch between `Platform Analyst` (all 33 nodes aggregated, default in interactive demo mode; gated by `DEMO_ACCESS_CODE` when configured) and individual facilities (`Hebbal Hospital Pharmacy`, `Yelahanka Chemist`, `Facility A`, `Central Belt Wholesaler 1`, `North Bangalore Stockist`). Switching updates the signed `medsurge_session` cookie and scopes every table, KPI, heatmap, and query to that node.
 - **Global Search:** Typing a salt or brand name in the top search bar jumps straight to `/emergency?q=...`.
 - **Emergency Button:** Red-accented shortcut directly to `/emergency` from any page.
 

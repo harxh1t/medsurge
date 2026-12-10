@@ -3,39 +3,7 @@
 import React, { useState } from "react";
 import { Card, Badge, Button } from "@/components/ui/Primitives";
 import { BangaloreMap, type MapArc, type MapNode } from "@/components/BangaloreMap";
-
-interface ProposalRow {
-  id: string;
-  item_id: string;
-  brand_name: string;
-  salt_composition: string;
-  criticality: string;
-  from_node: string;
-  from_name: string;
-  from_area: string;
-  from_lat: number;
-  from_lng: number;
-  to_node: string;
-  to_name: string;
-  to_area: string;
-  to_lat: number;
-  to_lng: number;
-  batch_id: string;
-  batch_no: string;
-  expiry_date: string;
-  units: number;
-  distance_km: number;
-  eta_min: number;
-  shelf_life_on_arrival_days: number;
-  risk_before: number;
-  risk_after: number;
-  benefit_score: number;
-  cost_score: number;
-  donor_stock_now: number;
-  donor_rop: number;
-  status: string;
-  reject_reason: string | null;
-}
+import type { TransferProposalRow as ProposalRow } from "@/lib/types/domain";
 
 export function TransfersClient({
   viewerId,

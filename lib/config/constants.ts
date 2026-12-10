@@ -1,6 +1,15 @@
 export const REFERENCE_DATE = "2026-12-09";
 export const SEED_VERSION = "20261209";
 
+export function now(): Date {
+  const override = process.env.MEDSURGE_DEMO_NOW?.trim();
+  if (override) {
+    const parsed = new Date(override);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
 export const MAX_HOLD_UNITS = 50;
 export const HOLD_DURATION_MINUTES = 20;
 export const MONTE_CARLO_TRIALS = 2000;

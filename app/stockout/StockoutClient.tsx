@@ -6,6 +6,7 @@ import { EvidenceDrawer } from "@/components/EvidenceDrawer";
 import { StockoutTable } from "./components/StockoutTable";
 import { ensureDemoSession } from "@/lib/security/client-session";
 import type { RiskRow } from "@/lib/db/repo";
+import type { StockoutDetail } from "@/lib/types/domain";
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -68,11 +69,11 @@ export function StockoutClient({
   viewerId: string;
   viewerName: string;
   rows: RiskRow[];
-  initialDetail?: DetailPayload | null;
+  initialDetail?: StockoutDetail | null;
 }) {
   const [filter, setFilter] = useState<"all" | "critical" | "warning" | "healthy">("all");
   const [selected, setSelected] = useState<RiskRow | null>(rows[0] ?? null);
-  const [detail, setDetail] = useState<DetailPayload | null>(initialDetail);
+  const [detail, setDetail] = useState<StockoutDetail | null>(initialDetail);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [drawerSubject, setDrawerSubject] = useState<string | null>(null);
 

@@ -20,7 +20,7 @@ export default async function StockoutPage() {
       viewerId={viewerId}
       viewerName={viewerName}
       rows={rows}
-      initialDetail={initialDetail as never}
+      initialDetail={initialDetail}
     />
   );
 }

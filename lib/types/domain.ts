@@ -76,3 +76,31 @@ export interface ProcurementPlanRow {
   cause_code: string;
   covered_by_transfer: number;
 }
+
+export interface StockoutDetail {
+  risk: {
+    node_id: string;
+    node_name: string;
+    item_id: string;
+    brand_name: string;
+    days_of_cover: number;
+    p_stockout: number;
+    expected_shortfall_units: number;
+    cause_code: string;
+  };
+  profile: {
+    adi: number;
+    cv2: number;
+    class: string;
+    chosen_method: string;
+  } | null;
+  weekly: { week_start: string; units: number; censored: number }[];
+  forecast: {
+    horizon_week: number;
+    point: number;
+    lo: number;
+    hi: number;
+    method: string;
+    backtest_mape: number;
+  }[];
+}

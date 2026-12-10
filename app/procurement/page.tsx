@@ -12,7 +12,7 @@ export default async function ProcurementPage() {
 
   return (
     <ProcurementClient
-      rows={rows as never[]}
+      rows={rows}
       coveredByTransfer={coveredByTransfer}
       needsPurchase={needsPurchase}
     />

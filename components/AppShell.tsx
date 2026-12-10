@@ -55,19 +55,39 @@ export function AppShell({
   const router = useRouter();
   const [viewer, setViewer] = useState(currentViewerId);
   const [quickQuery, setQuickQuery] = useState("");
+  const isLanding = pathname === "/";
 
   useEffect(() => {
-    void ensureDemoSession();
-  }, []);
+    setViewer(currentViewerId);
+  }, [currentViewerId]);
 
-  const isLanding = pathname === "/";
+  useEffect(() => {
+    let active = true;
+    ensureDemoSession().then((status) => {
+      if (!active) return;
+      if (status.viewerId !== "anonymous") {
+        setViewer(status.viewerId);
+      }
+      if (status.created) {
+        router.refresh();
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [isLanding, router]);
+
   const activePersona = PERSONAS.find((p) => p.id === viewer) ?? PERSONAS[0];
 
   const handlePersonaChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.target.value;
-    setViewer(next);
-    await switchPersonaSession(next);
-    router.refresh();
+    try {
+      await switchPersonaSession(next);
+      setViewer(next);
+      router.refresh();
+    } catch {
+      setViewer(currentViewerId);
+    }
   };
 
   const handleGlobalSearch = (e: React.FormEvent) => {
