@@ -73,10 +73,10 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)]">
-      {/* 52px Top Bar — Linear/Notion hairline header */}
+      {/* 56px Top Bar — Linear/Notion hairline header */}
       <header className="sticky top-0 z-40 border-b border-[var(--rule-subtle)] bg-[var(--surface)]/95 backdrop-blur-sm">
         <div
-          style={{ height: "52px" }}
+          style={{ height: "56px" }}
           className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6"
         >
           <div className="flex items-center gap-4">
@@ -130,12 +130,23 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
             {!isLanding && (
-              <form onSubmit={handleGlobalSearch} className="hidden md:block">
+              <form onSubmit={handleGlobalSearch} className="relative hidden md:block">
                 <label htmlFor="global-search" className="sr-only">
                   Global medicine search
                 </label>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--ink-3)]"
+                >
+                  <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+                  <path d="M20 20l-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
                 <input
                   id="global-search"
                   type="search"
@@ -143,14 +154,17 @@ export function AppShell({
                   onChange={(e) => setQuickQuery(e.target.value)}
                   placeholder="Search salt or brand..."
                   style={{ borderRadius: "var(--r-md)" }}
-                  className="h-8 w-52 border border-[var(--rule)] bg-[var(--sunken)] px-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)]"
+                  className="h-8 w-56 border border-[var(--rule)] bg-[var(--sunken)] pl-8 pr-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] transition-colors focus:bg-[var(--surface)]"
                 />
               </form>
             )}
 
-            {/* Persona switcher with clean min-width & secondary tier label */}
+            {/* Inline 32px Persona Switcher — zero vertical clipping */}
             {!isLanding && (
-              <div className="flex flex-col">
+              <div
+                style={{ borderRadius: "var(--r-md)", boxShadow: "var(--shadow-card)" }}
+                className="inline-flex h-8 min-w-0 items-center gap-2 border border-[var(--rule)] bg-[var(--surface)] px-2 sm:px-2.5"
+              >
                 <label htmlFor="persona-switcher" className="sr-only">
                   Switch viewing persona
                 </label>
@@ -160,8 +174,7 @@ export function AppShell({
                   title={`${activePersona.label} (${activePersona.role})`}
                   value={viewer}
                   onChange={handlePersonaChange}
-                  style={{ borderRadius: "var(--r-md)" }}
-                  className="h-7 w-[112px] min-w-0 sm:w-auto sm:min-w-[230px] border border-[var(--rule)] bg-[var(--surface)] px-2 text-xs font-medium text-[var(--ink)]"
+                  className="h-full w-[116px] min-w-0 cursor-pointer bg-transparent pr-1 text-xs font-medium text-[var(--ink)] focus:outline-none sm:w-auto sm:min-w-[175px]"
                 >
                   {PERSONAS.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -169,7 +182,7 @@ export function AppShell({
                     </option>
                   ))}
                 </select>
-                <span className="hidden sm:block pl-0.5 text-[11px] leading-tight text-[var(--ink-3)]">
+                <span className="hidden md:inline-flex items-center border-l border-[var(--rule-subtle)] pl-2 text-[11px] font-medium whitespace-nowrap text-[var(--ink-3)]">
                   {activePersona.role}
                 </span>
               </div>
@@ -177,8 +190,8 @@ export function AppShell({
 
             <Link
               href="/emergency"
-              style={{ borderRadius: "var(--r-md)" }}
-              className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-[var(--critical-rule)] bg-[var(--critical-bg)] px-3 text-xs font-medium text-[var(--critical)] hover:bg-[var(--hover)]"
+              style={{ borderRadius: "var(--r-md)", boxShadow: "var(--shadow-card)" }}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-[var(--critical-rule)] bg-[var(--critical-bg)] px-2.5 sm:px-3 text-xs font-medium text-[var(--critical)] transition-colors hover:bg-[var(--critical-fill)]"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
