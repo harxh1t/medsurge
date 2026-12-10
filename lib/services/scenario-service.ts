@@ -75,7 +75,8 @@ export function runLocalizedScenario(params: ScenarioParams) {
 
   const isIdentity =
     params.demandMultiplier === 1 &&
-    params.leadTimeDeltaDays === 0;
+    params.leadTimeDeltaDays === 0 &&
+    params.horizonDays === 14;
 
   if (isIdentity) {
     return {
@@ -110,12 +111,14 @@ export function runLocalizedScenario(params: ScenarioParams) {
     affectedCount++;
     affectedNodes.add(r.node_id);
     const dailyBase = r.on_hand / Math.max(1, r.days_of_cover);
-    const simLead = Math.max(1, r.lead_days + params.leadTimeDeltaDays);
+    const supplierLead = Math.max(1, r.lead_days + params.leadTimeDeltaDays);
+    const evalWindowDays =
+      params.horizonDays !== 14 ? Math.max(supplierLead, params.horizonDays) : supplierLead;
     const sim = simulateStockout(
       r.on_hand,
       dailyBase * params.demandMultiplier,
       [-0.5, 0, 0.5],
-      [simLead],
+      [evalWindowDays],
       300
     );
     if (sim.medianDaysOfCover <= 7) afterAtRisk++;

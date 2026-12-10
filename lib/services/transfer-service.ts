@@ -43,6 +43,29 @@ function recomputeNodeItemRisk(
     )
     .get(nodeId, itemId) as { avg_weekly: number | null };
 
+  const evRow = db
+    .prepare(
+      "SELECT numbers_json FROM evidence WHERE subject_type = 'risk' AND subject_id = ?"
+    )
+    .get(`${nodeId}::${itemId}`) as { numbers_json: string } | undefined;
+
+  let residuals: number[] = [-0.5, 0, 0.5];
+  let leadSamples: number[] = [Math.max(1, existingRisk.lead_days)];
+  let parsedEv: Record<string, unknown> | null = null;
+  if (evRow) {
+    try {
+      parsedEv = JSON.parse(evRow.numbers_json) as Record<string, unknown>;
+      if (Array.isArray(parsedEv.residuals) && parsedEv.residuals.length > 0) {
+        residuals = parsedEv.residuals.map(Number).filter(Number.isFinite);
+      }
+      if (Array.isArray(parsedEv.leadSamples) && parsedEv.leadSamples.length > 0) {
+        leadSamples = parsedEv.leadSamples.map(Number).filter((n) => Number.isFinite(n) && n >= 1);
+      }
+    } catch {
+      parsedEv = null;
+    }
+  }
+
   const dailyMean =
     forecastRow?.avg_weekly && forecastRow.avg_weekly > 0
       ? forecastRow.avg_weekly / 7
@@ -51,8 +74,8 @@ function recomputeNodeItemRisk(
   const sim = simulateStockout(
     availRow.total_avail,
     dailyMean,
-    [-0.5, 0, 0.5],
-    [Math.max(1, existingRisk.lead_days)],
+    residuals.length > 0 ? residuals : [-0.5, 0, 0.5],
+    leadSamples.length > 0 ? leadSamples : [Math.max(1, existingRisk.lead_days)],
     MONTE_CARLO_TRIALS
   );
 
@@ -67,6 +90,24 @@ function recomputeNodeItemRisk(
     nodeId,
     itemId
   );
+
+  // Synchronize reorder quantity with updated stock
+  db.prepare(
+    `UPDATE reorder
+     SET suggested_qty = MAX(0, CAST(ROUND(order_up_to - ?) AS INTEGER))
+     WHERE node_id = ? AND item_id = ?`
+  ).run(availRow.total_avail, nodeId, itemId);
+
+  // Synchronize Decision Brief evidence numbers
+  if (parsedEv) {
+    parsedEv.onHand = availRow.total_avail;
+    parsedEv.daysOfCover = sim.medianDaysOfCover;
+    parsedEv.pStockout = sim.pStockout;
+    parsedEv.expectedShortfall = sim.expectedShortfallUnits;
+    db.prepare(
+      "UPDATE evidence SET numbers_json = ? WHERE subject_type = 'risk' AND subject_id = ?"
+    ).run(JSON.stringify(parsedEv), `${nodeId}::${itemId}`);
+  }
 
   return {
     pStockout: sim.pStockout,
@@ -207,11 +248,10 @@ export function executeTransferDecision(params: {
       const newRisk = receiverUpdated?.pStockout ?? prop.risk_after;
       const newDaysOfCover = receiverUpdated?.daysOfCover ?? 7;
 
-      // 4. Mark proposal approved & audit
-      db.prepare("UPDATE transfer_proposal SET status = 'approved', units = ? WHERE id = ?").run(
-        moveUnits,
-        prop.id
-      );
+      // 4. Mark proposal approved with updated risk_after & audit
+      db.prepare(
+        "UPDATE transfer_proposal SET status = 'approved', units = ?, risk_after = ? WHERE id = ?"
+      ).run(moveUnits, newRisk, prop.id);
 
       appendAuditLog(db, params.session.viewerId, "transfer_approved", "transfer_proposal", prop.id, {
         units: moveUnits,

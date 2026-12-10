@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db/client";
 export interface ViewerSession {
   viewerId: string;
   isAnalyst: boolean;
+  signedDemo: boolean;
   authenticated: boolean;
   mode: "demo" | "authenticated";
 }
@@ -97,8 +98,9 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
     return {
       viewerId: signedId,
       isAnalyst: signedId === "analyst",
-      authenticated: true,
-      mode: "authenticated",
+      signedDemo: true,
+      authenticated: false,
+      mode: "demo",
     };
   }
 
@@ -107,6 +109,7 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
     return {
       viewerId: queryViewer,
       isAnalyst: queryViewer === "analyst",
+      signedDemo: false,
       authenticated: false,
       mode: "demo",
     };
@@ -117,6 +120,7 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
     return {
       viewerId: cookieViewer,
       isAnalyst: cookieViewer === "analyst",
+      signedDemo: false,
       authenticated: false,
       mode: "demo",
     };
@@ -125,6 +129,7 @@ export async function resolveViewerSession(req?: NextRequest): Promise<ViewerSes
   return {
     viewerId: "analyst",
     isAnalyst: true,
+    signedDemo: false,
     authenticated: false,
     mode: "demo",
   };

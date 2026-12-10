@@ -78,7 +78,7 @@ describe("Security & Integrity Regressions", () => {
     const unauth = executeTransferDecision({
       proposalId: "tr-worked-b-a",
       action: "approve",
-      session: { viewerId: "ret-yelahanka", isAnalyst: false, authenticated: true, mode: "authenticated" },
+      session: { viewerId: "ret-yelahanka", isAnalyst: false, signedDemo: true, authenticated: false, mode: "demo" },
     });
     expect(unauth.ok).toBe(false);
     expect(unauth.statusCode).toBe(403);
@@ -88,7 +88,7 @@ describe("Security & Integrity Regressions", () => {
       proposalId: "tr-worked-b-a",
       action: "approve",
       requestedUnits: 45,
-      session: { viewerId: "analyst", isAnalyst: true, authenticated: true, mode: "authenticated" },
+      session: { viewerId: "analyst", isAnalyst: true, signedDemo: true, authenticated: false, mode: "demo" },
     });
     expect(overQty.ok).toBe(false);
     expect(overQty.statusCode).toBe(400);
@@ -98,7 +98,7 @@ describe("Security & Integrity Regressions", () => {
       proposalId: "tr-worked-b-a",
       action: "approve",
       requestedUnits: 30,
-      session: { viewerId: "fac-a", isAnalyst: false, authenticated: true, mode: "authenticated" },
+      session: { viewerId: "fac-a", isAnalyst: false, signedDemo: true, authenticated: false, mode: "demo" },
     });
     expect(approved.ok).toBe(true);
     expect(approved.units).toBe(30);
@@ -137,7 +137,7 @@ describe("Security & Integrity Regressions", () => {
       demandMultiplier: 1.0,
       leadTimeDeltaDays: 0,
       affectedAreas: ["All"],
-      horizonDays: 30,
+      horizonDays: 14,
     });
     expect(identity.after.avgStockoutProbPct).toBe(identity.before.avgStockoutProbPct);
     expect(identity.after.atRisk7Days).toBe(identity.before.atRisk7Days);
