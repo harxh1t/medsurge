@@ -76,6 +76,53 @@ flowchart TD
 
 ---
 
+## How to Use the Website & How Everything Connects
+
+Every screen in MedSurge reads from the same SQLite state (`medsurge.db`) scoped to the active **Persona** (`medsurge_viewer` cookie, defaulting to `analyst`), and every risk number connects directly into the **Decision Brief** and **Redistribution / Hold** workflows.
+
+```mermaid
+flowchart LR
+    TOP["Top Bar: Global Search · Persona Switcher · Emergency"] --> CC["/command-center (KPIs, NL Query, Map, Act Now)"]
+    TOP --> EM["/emergency (Commercially Blind Search & 20m Holds)"]
+    CC -->|Click any KPI / Row / Map Node| DB["AI Decision Brief Drawer (6 Parts + What-If Slider)"]
+    CC -->|Run Worked Example| DB
+    SO["/stockout (30x20 Heatmap & Forecast)"] -->|Inspect Cell| DB
+    EX["/expiry (60d Batch Timeline)"] -->|Surplus / Near-Expiry| TR["/transfers (Approve B→A Moves & View Refusals)"]
+    TR -->|Remaining Shortfall| PR["/procurement (Transfer-vs-Purchase Split & POs)"]
+    TR_P["/trends (NL Scenario Simulator, Suppression & Outbreaks)"]
+```
+
+### 1. Top Bar & Persona Switching (Every App Screen)
+- **Persona Switcher:** Switch between `Platform Analyst` (all 33 nodes aggregated, default) and individual facilities (`Hebbal Hospital Pharmacy`, `Yelahanka Chemist`, `Facility A`, `Central Belt Wholesaler 1`, `North Bangalore Stockist`). Switching updates the `medsurge_viewer` cookie and scopes every table, KPI, heatmap, and query to that node.
+- **Global Search:** Typing a salt or brand name in the top search bar jumps straight to `/emergency?q=...`.
+- **Emergency Button:** Red-accented shortcut directly to `/emergency` from any page.
+
+### 2. Command Center (`/command-center`)
+- **Natural-Language Query (`POST /api/query`):** Ask questions like *"Which vital medicines run out within 7 days?"*. Gemini (or the deterministic fallback) emits a Zod-validated JSON filter—never raw SQL—and displays both the parsed filter and scoped matching rows.
+- **Run the Problem-Statement Example:** Switches context to `Facility A` and opens the `fac-a::med-x` Decision Brief showing the 4.0-day stockout prediction and the `Facility B → Facility A` transfer recommendation.
+- **Simulated Clock & Act Now Queue:** Click **Advance +1 Day** to watch days-of-cover erode across the ranked queue; click any row, KPI tile, or Bangalore map pin to open the **Decision Brief Drawer**.
+
+### 3. AI Decision Brief Drawer (Opened from Any Number)
+Every number opens a 6-part slide-over drawer (`GET /api/decision` + `POST /api/simulate-whatif`):
+1. **Recommended Action** (with `cache` / `gemini` / `template` source badge)
+2. **Rejected Alternative** (why waiting or buying was rejected)
+3. **Why Shortage May Occur** (deterministic cause tree + fact-checked phrasing)
+4. **Affected Facilities** (`affectedNodes`: shared-supplier nodes, nodes unable to cover lateral requests, and served areas)
+5. **Statistical Proof** (method, ADI/CV² class, MAPE, ROP, and 26-week actual + 12-week forecast chart)
+6. **Interactive What-If Sliders** (adjust `Demand Δ%` and `Lead Time Δ days` to re-run Monte Carlo risk live)
+
+### 4. Predictive Stockout (`/stockout`), Expiry (`/expiry`) & Redistribution (`/transfers`)
+- **Predictive Stockout (`/stockout`):** As `Platform Analyst`, inspect the `30 × 20` Medicine × Node days-of-cover heatmap (or a dense `34px`-row table for single-node personas), filter by severity (`≤4d`, `5–7d`, `>7d`), and view the 26w history + 12w confidence cone (`GET /api/risk`).
+- **Medicine Expiry (`/expiry`):** View batches expiring within 60 days with `<70%` sell-through probability and click **Draft Action** (`POST /api/expiry`) for FEFO sell-first, transfer, discount, or return guidance.
+- **Smart Redistribution (`/transfers`):** Inspect lateral transfer arcs on the Bangalore SVG map, adjust units, and click **Approve** (`PATCH /api/transfers`)—which updates stock and visibly drops receiver risk—or expand **Constraint-Rejected Proposals** to see exact solver refusals (e.g., donor ROP breach, `>40 km`, cold-chain mismatch).
+
+### 5. Procurement (`/procurement`), Emergency Holds (`/emergency`) & Trends (`/trends`)
+- **Intelligent Procurement (`/procurement`):** Review the **Transfer-vs-Purchase Split** KPI row (`Covered by Lateral Transfer` vs. `Genuinely Needs New Purchase`) above the VEN base-stock order table and click **Place Order** (`POST /api/procurement`).
+- **Emergency Search & Holds (`/emergency`):** Toggle between **Emergency Mode** (commercially blind ETA → Units → Match → Area Preference ranking) and **Normal Mode** (TOPSIS with discount weight slider). Inspect the **Substitute Rule Gate** (showing approved matches and rejected decoys with the exact failed field), expand **Why ranked #N**, and click **Place Hold** (`POST /api/holds`) to lock batch units atomically (`BEGIN IMMEDIATE`) with a live 20-minute countdown timer.
+- **Trends & Reports (`/trends`):** Run the **Natural-Language Scenario Simulator** (`POST /api/scenario`) to compare before/after network risk, inspect **District Demand** cards (with `<5 vendors` or `>40% share` cells visibly suppressed), and review the **EWMA + CUSUM Outbreak Detector**, **3-Year Impact Comparison**, and **Seasonality Heatmap**.
+
+---
+
 ## Quick Start
 
 ```bash
