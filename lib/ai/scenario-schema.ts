@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
+import {
+  AI_MAX_OUTPUT_TOKENS,
+  AI_TIMEOUT_MS,
+  MAX_AI_INPUT_LENGTH,
+} from "@/lib/config/constants";
 
 export const ScenarioInputSchema = z.object({
   demandMultiplier: z.number().default(1.0),
@@ -88,6 +93,9 @@ export async function parseScenarioSentence(
   if (!trimmed || trimmed.length < 3) {
     return { ok: false, error: "Scenario description must be at least 3 characters." };
   }
+  if (trimmed.length > MAX_AI_INPUT_LENGTH) {
+    return { ok: false, error: `Scenario description must be at most ${MAX_AI_INPUT_LENGTH} characters.` };
+  }
 
   const apiKey = process.env.GOOGLE_AI_STUDIO_API_KEY;
   if (apiKey && apiKey.trim().length > 0) {
@@ -96,7 +104,12 @@ export async function parseScenarioSentence(
       const res = await ai.models.generateContent({
         model: "gemini-3.5-flash-lite",
         contents: `Convert this supply-chain scenario into JSON matching { demandMultiplier: number, leadTimeDeltaDays: number, affectedAreas: string[], horizonDays: number }.\nScenario: ${trimmed}`,
-        config: { temperature: 0, responseMimeType: "application/json" },
+        config: {
+          temperature: 0,
+          maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+          abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
+          responseMimeType: "application/json",
+        },
       });
       const raw = res.text?.trim();
       if (raw) {

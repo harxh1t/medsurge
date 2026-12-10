@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { GoogleGenAI } from "@google/genai";
+import { AI_MAX_OUTPUT_TOKENS, AI_TIMEOUT_MS } from "@/lib/config/constants";
 
 export type AiSource = "cache" | "gemini" | "template";
 
@@ -61,7 +62,7 @@ export async function phraseFromFacts(
 ): Promise<AiPhraseResult> {
   const key = hashFactBlock(kind, facts);
   const cache = loadCache();
-  if (cache[key]) {
+  if (cache[key] && validateNumericTokens(cache[key], facts)) {
     return { text: cache[key], source: "cache" };
   }
 
@@ -74,6 +75,8 @@ export async function phraseFromFacts(
         contents: `Facts JSON:\n${JSON.stringify(facts)}`,
         config: {
           temperature: 0,
+          maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+          abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
           systemInstruction:
             "You are a clinical supply-chain phrasing assistant. Phrase ONLY the supplied facts in at most two concise sentences. Do NOT add advice, outside knowledge, or any number not present in the Facts JSON.",
         },

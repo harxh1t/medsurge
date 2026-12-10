@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { GoogleGenAI } from "@google/genai";
+import {
+  AI_MAX_OUTPUT_TOKENS,
+  AI_TIMEOUT_MS,
+  MAX_AI_INPUT_LENGTH,
+} from "@/lib/config/constants";
 
 export const QueryFilterSchema = z.object({
   metric: z.enum(["stockout", "expiry", "transfers", "procurement"]).default("stockout"),
@@ -63,6 +68,9 @@ export async function parseNaturalLanguageQuery(
   if (!trimmed || trimmed.length < 3) {
     return { ok: false, error: "Query must be at least 3 characters." };
   }
+  if (trimmed.length > MAX_AI_INPUT_LENGTH) {
+    return { ok: false, error: `Query must be at most ${MAX_AI_INPUT_LENGTH} characters.` };
+  }
   // Reject explicit SQL injection attempts outside whitelist
   if (/\b(select|drop|delete|insert|update|union)\b/i.test(trimmed)) {
     return {
@@ -80,6 +88,8 @@ export async function parseNaturalLanguageQuery(
         contents: `Translate this pharmacy supply question into a JSON object matching { metric: "stockout"|"expiry"|"transfers"|"procurement", criticality?: "V"|"E"|"N", area?: string, itemQuery?: string, maxDaysCover?: number }. Return JSON only.\nQuestion: ${trimmed}`,
         config: {
           temperature: 0,
+          maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
+          abortSignal: AbortSignal.timeout(AI_TIMEOUT_MS),
           responseMimeType: "application/json",
         },
       });

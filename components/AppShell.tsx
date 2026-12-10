@@ -58,10 +58,15 @@ export function AppShell({
   const isLanding = pathname === "/";
   const activePersona = PERSONAS.find((p) => p.id === viewer) ?? PERSONAS[0];
 
-  const handlePersonaChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+  const handlePersonaChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const next = e.target.value;
     setViewer(next);
-    document.cookie = `medsurge_viewer=${encodeURIComponent(next)}; path=/; max-age=86400`;
+    document.cookie = `medsurge_viewer=${encodeURIComponent(next)}; path=/; max-age=86400; SameSite=Lax`;
+    await fetch("/api/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ viewerId: next }),
+    }).catch(() => null);
     router.refresh();
   };
 

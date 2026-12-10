@@ -1,0 +1,185 @@
+import { getDb, runInTransaction } from "@/lib/db/client";
+import { appendAuditLog } from "@/lib/db/repo";
+import { canApproveTransfer } from "@/lib/security/authorization";
+import type { ViewerSession } from "@/lib/security/session";
+
+export interface TransferDecisionResult {
+  ok: boolean;
+  status?: "approved" | "rejected";
+  units?: number;
+  riskBefore?: number;
+  riskAfter?: number;
+  daysOfCoverAfter?: number;
+  statusCode?: number;
+  error?: string;
+}
+
+export function executeTransferDecision(params: {
+  proposalId: string;
+  action: "approve" | "reject";
+  requestedUnits?: number;
+  session: ViewerSession;
+}): TransferDecisionResult {
+  const db = getDb();
+
+  return runInTransaction<TransferDecisionResult>(
+    db,
+    () => {
+      const prop = db
+        .prepare("SELECT * FROM transfer_proposal WHERE id = ?")
+        .get(params.proposalId) as
+        | {
+            id: string;
+            item_id: string;
+            from_node: string;
+            to_node: string;
+            batch_id: string;
+            units: number;
+            risk_before: number;
+            risk_after: number;
+            status: string;
+          }
+        | undefined;
+
+      if (!prop) {
+        return { ok: false, statusCode: 404, error: "Transfer proposal not found" };
+      }
+
+      if (!canApproveTransfer(params.session, prop)) {
+        return {
+          ok: false,
+          statusCode: 403,
+          error: "Not authorized to modify this transfer proposal",
+        };
+      }
+
+      if (prop.status !== "proposed") {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: "Transfer proposal not in proposed state",
+        };
+      }
+
+      if (params.action === "reject") {
+        db.prepare("UPDATE transfer_proposal SET status = 'rejected' WHERE id = ?").run(prop.id);
+        appendAuditLog(db, params.session.viewerId, "transfer_rejected", "transfer_proposal", prop.id, {});
+        return { ok: true, status: "rejected" };
+      }
+
+      const moveUnits = params.requestedUnits ?? prop.units;
+      if (!Number.isInteger(moveUnits) || moveUnits < 1 || moveUnits > prop.units) {
+        return {
+          ok: false,
+          statusCode: 400,
+          error: `Transfer quantity must be an integer between 1 and ${prop.units}`,
+        };
+      }
+
+      const donorStock = db
+        .prepare("SELECT on_hand, held FROM stock WHERE node_id = ? AND batch_id = ?")
+        .get(prop.from_node, prop.batch_id) as
+        | { on_hand: number; held: number }
+        | undefined;
+
+      const donorAvailable = donorStock ? donorStock.on_hand - donorStock.held : 0;
+      if (!donorStock || donorAvailable < moveUnits) {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: `Insufficient available donor stock (requested ${moveUnits}, available ${donorAvailable})`,
+        };
+      }
+
+      const donorReorder = db
+        .prepare("SELECT rop FROM reorder WHERE node_id = ? AND item_id = ?")
+        .get(prop.from_node, prop.item_id) as { rop: number } | undefined;
+
+      const donorRop = donorReorder?.rop ?? 0;
+      if (donorAvailable - moveUnits < donorRop) {
+        return {
+          ok: false,
+          statusCode: 409,
+          error: `Transfer would drop donor below reorder point (${donorRop} units)`,
+        };
+      }
+
+      // 1. Atomically deduct from donor stock
+      db.prepare(
+        "UPDATE stock SET on_hand = on_hand - ? WHERE node_id = ? AND batch_id = ?"
+      ).run(moveUnits, prop.from_node, prop.batch_id);
+
+      // 2. Atomically credit receiver stock for the transferred batch
+      const nowIso = new Date().toISOString();
+      db.prepare(
+        `INSERT INTO stock (node_id, batch_id, on_hand, held, last_synced_at)
+         VALUES (?, ?, ?, 0, ?)
+         ON CONFLICT(node_id, batch_id) DO UPDATE SET
+           on_hand = stock.on_hand + excluded.on_hand,
+           last_synced_at = excluded.last_synced_at`
+      ).run(prop.to_node, prop.batch_id, moveUnits, nowIso);
+
+      // 3. Recalculate receiver days of cover & proportional stockout risk
+      const receiverTotalRow = db
+        .prepare(
+          `SELECT COALESCE(SUM(s.on_hand - s.held), 0) as total_avail
+           FROM stock s JOIN batch b ON s.batch_id = b.id
+           WHERE s.node_id = ? AND b.item_id = ?`
+        )
+        .get(prop.to_node, prop.item_id) as { total_avail: number };
+
+      const forecastRow = db
+        .prepare(
+          `SELECT AVG(point) as avg_weekly
+           FROM forecast
+           WHERE node_id = ? AND item_id = ? AND horizon_week <= 4`
+        )
+        .get(prop.to_node, prop.item_id) as { avg_weekly: number | null };
+
+      const existingRisk = db
+        .prepare("SELECT days_of_cover, p_stockout FROM risk WHERE node_id = ? AND item_id = ?")
+        .get(prop.to_node, prop.item_id) as
+        | { days_of_cover: number; p_stockout: number }
+        | undefined;
+
+      const dailyMean =
+        forecastRow?.avg_weekly && forecastRow.avg_weekly > 0
+          ? forecastRow.avg_weekly / 7
+          : 1;
+      const newDaysOfCover = Number((receiverTotalRow.total_avail / dailyMean).toFixed(1));
+      const ratio = moveUnits / prop.units;
+      const newRisk = Number(
+        (prop.risk_before - (prop.risk_before - prop.risk_after) * ratio).toFixed(4)
+      );
+
+      if (existingRisk) {
+        db.prepare(
+          "UPDATE risk SET p_stockout = ?, days_of_cover = ? WHERE node_id = ? AND item_id = ?"
+        ).run(newRisk, newDaysOfCover, prop.to_node, prop.item_id);
+      }
+
+      // 4. Mark proposal approved & audit
+      db.prepare("UPDATE transfer_proposal SET status = 'approved', units = ? WHERE id = ?").run(
+        moveUnits,
+        prop.id
+      );
+
+      appendAuditLog(db, params.session.viewerId, "transfer_approved", "transfer_proposal", prop.id, {
+        units: moveUnits,
+        riskBefore: prop.risk_before,
+        riskAfter: newRisk,
+        daysOfCoverAfter: newDaysOfCover,
+      });
+
+      return {
+        ok: true,
+        status: "approved",
+        units: moveUnits,
+        riskBefore: prop.risk_before,
+        riskAfter: newRisk,
+        daysOfCoverAfter: newDaysOfCover,
+      };
+    },
+    true
+  );
+}

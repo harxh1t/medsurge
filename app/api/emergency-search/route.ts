@@ -1,10 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { getDb } from "@/lib/db/client";
 import { haversineKm, roadEtaMinutes } from "@/lib/algo/prng";
 import { rankTopsis, type TopsisCriterion } from "@/lib/algo/topsis";
 import { rankEmergency } from "@/lib/algo/emergency";
 import { evaluateSubstitutes, type MedicineSpec } from "@/lib/algo/substitute";
+import { resolveViewerSession } from "@/lib/security/session";
+import { checkRateLimit, getClientKey } from "@/lib/security/rate-limit";
+import { escapeLikePattern } from "@/lib/api/request";
+import {
+  EMERGENCY_BATCH_SCAN_CAP,
+  EMERGENCY_RESULT_CAP,
+  REFERENCE_DATE,
+  SEARCH_RATE_LIMIT_MAX,
+  SEARCH_RATE_LIMIT_WINDOW_MS,
+} from "@/lib/config/constants";
 
 function bandAvailability(avail: number): string {
   if (avail >= 25) return "25+ units";
@@ -15,18 +24,26 @@ function bandAvailability(avail: number): string {
 }
 
 export async function GET(req: NextRequest) {
-  const cookieStore = await cookies();
-  const viewerId =
-    req.nextUrl.searchParams.get("viewer") ||
-    cookieStore.get("medsurge_viewer")?.value ||
-    "analyst";
+  const session = await resolveViewerSession(req);
+  const rl = checkRateLimit(
+    getClientKey(req, "emergency-search", session.viewerId),
+    SEARCH_RATE_LIMIT_MAX,
+    SEARCH_RATE_LIMIT_WINDOW_MS
+  );
+  if (!rl.allowed) return rl.response;
+
+  const viewerId = session.viewerId;
   const q = (req.nextUrl.searchParams.get("q") || "").trim();
-  const mode = req.nextUrl.searchParams.get("mode") === "emergency" ? "emergency" : "normal";
+  const modeParam = req.nextUrl.searchParams.get("mode") || "normal";
+  if (modeParam !== "normal" && modeParam !== "emergency") {
+    return NextResponse.json({ error: "Invalid mode parameter" }, { status: 400 });
+  }
+  const mode = modeParam;
 
   // Privacy guardrail: no browsable catalogue — require a specific item or salt search
-  if (q.length < 2) {
+  if (q.length < 2 || q.length > 100) {
     return NextResponse.json(
-      { error: "Specify a medicine brand or salt (minimum 2 characters). Catalogue browsing is disabled." },
+      { error: "Specify a medicine brand or salt (2–100 characters). Catalogue browsing is disabled." },
       { status: 400 }
     );
   }
@@ -44,7 +61,7 @@ export async function GET(req: NextRequest) {
 
   // Anti-scraping query_budget check
   const hourWindow = new Date().toISOString().slice(0, 13);
-  const cap = mode === "emergency" ? 200 : 80;
+  const cap = mode === "emergency" ? EMERGENCY_BATCH_SCAN_CAP : EMERGENCY_RESULT_CAP;
   const budget = db
     .prepare("SELECT search_count FROM query_budget WHERE node_id = ? AND window_start = ?")
     .get(viewer.id, hourWindow) as { search_count: number } | undefined;
@@ -57,14 +74,15 @@ export async function GET(req: NextRequest) {
      ON CONFLICT(node_id, window_start) DO UPDATE SET search_count = search_count + 1`
   ).run(viewer.id, hourWindow);
 
-  // Find target item
+  // Find target item (escape LIKE wildcards)
+  const escapedQ = `%${escapeLikePattern(q.toLowerCase())}%`;
   const target = db
     .prepare(
       `SELECT * FROM item
-       WHERE LOWER(brand_name) LIKE ? OR LOWER(salt_composition) LIKE ?
+       WHERE LOWER(brand_name) LIKE ? ESCAPE '\\' OR LOWER(salt_composition) LIKE ? ESCAPE '\\'
        LIMIT 1`
     )
-    .get(`%${q.toLowerCase()}%`, `%${q.toLowerCase()}%`) as
+    .get(escapedQ, escapedQ) as
     | {
         id: string;
         brand_name: string;
@@ -80,9 +98,9 @@ export async function GET(req: NextRequest) {
   }
 
   // Find candidate items in same salt/related family for substitute evaluation
-  const firstWord = target.salt_composition.split(" ")[0].toLowerCase();
+  const firstWord = escapeLikePattern(target.salt_composition.split(" ")[0].toLowerCase());
   const familyItems = db
-    .prepare("SELECT * FROM item WHERE LOWER(salt_composition) LIKE ?")
+    .prepare("SELECT * FROM item WHERE LOWER(salt_composition) LIKE ? ESCAPE '\\'")
     .all(`%${firstWord}%`) as {
     id: string;
     brand_name: string;
@@ -141,9 +159,10 @@ export async function GET(req: NextRequest) {
        WHERE b.item_id IN (${placeholders})
          AND n.id != ?
          AND n.tier IN ('wholesaler', 'stockist')
+         AND b.expiry_date > ?
          AND (s.on_hand - s.held) > 0`
     )
-    .all(viewer.id, ...Array.from(allowedItemIds), viewer.id) as {
+    .all(viewer.id, ...Array.from(allowedItemIds), viewer.id, REFERENCE_DATE) as {
     batch_id: string;
     item_id: string;
     batch_no: string;
@@ -233,9 +252,13 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  // Normal mode: TOPSIS ranking with banded quantities only
+  // Normal mode: TOPSIS ranking with banded quantities only (strict public DTO whitelist)
   const weightsParam = req.nextUrl.searchParams.get("wDiscount");
-  const wDiscount = weightsParam ? Number(weightsParam) : 0.2;
+  const rawWeight = weightsParam !== null ? Number(weightsParam) : 0.2;
+  if (!Number.isFinite(rawWeight) || rawWeight < 0 || rawWeight > 1) {
+    return NextResponse.json({ error: "wDiscount must be between 0 and 1" }, { status: 400 });
+  }
+  const wDiscount = rawWeight;
   const criteria: TopsisCriterion[] = [
     { key: "discountPct", label: "Discount %", weight: wDiscount, type: "benefit" },
     { key: "isCustomer", label: "Existing Customer", weight: 0.15, type: "benefit" },
@@ -247,13 +270,32 @@ export async function GET(req: NextRequest) {
   ];
 
   const topsis = rankTopsis(enriched, criteria).map((t) => {
-    const { _rawAvailable, availableUnits, ...safeRow } = t.row;
-    void _rawAvailable;
-    void availableUnits;
+    const r = t.row;
+    const safeContrib = Object.fromEntries(
+      Object.entries(t.contributions).filter(([k]) => k !== "availScore")
+    );
     return {
-      ...safeRow,
+      vendorId: r.vendorId,
+      vendorName: r.vendorName,
+      tier: r.tier,
+      area: r.area,
+      lat: r.lat,
+      lng: r.lng,
+      verified: r.verified,
+      batchId: r.batchId,
+      batchNo: r.batchNo,
+      expiryDate: r.expiryDate,
+      shelfDays: r.shelfDays,
+      itemId: r.itemId,
+      brandName: r.brandName,
+      isSubstitute: r.isSubstitute,
+      substituteMatchPct: r.substituteMatchPct,
+      doctorPreferred: r.doctorPreferred,
+      distanceKm: r.distanceKm,
+      etaMin: r.etaMin,
+      availabilityBand: r.availabilityBand,
       topsisScore: t.score,
-      contributions: t.contributions,
+      contributions: safeContrib,
     };
   });
 

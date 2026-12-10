@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS stock (
   node_id TEXT NOT NULL REFERENCES node(id),
   batch_id TEXT NOT NULL REFERENCES batch(id),
   on_hand INTEGER NOT NULL CHECK (on_hand >= 0),
-  held INTEGER NOT NULL DEFAULT 0 CHECK (held >= 0),
+  held INTEGER NOT NULL DEFAULT 0 CHECK (held >= 0 AND held <= on_hand),
   last_synced_at TEXT NOT NULL,
   PRIMARY KEY (node_id, batch_id)
 );
@@ -178,7 +178,7 @@ CREATE TABLE IF NOT EXISTS transfer_proposal (
   from_node TEXT NOT NULL REFERENCES node(id),
   to_node TEXT NOT NULL REFERENCES node(id),
   batch_id TEXT NOT NULL REFERENCES batch(id),
-  units INTEGER NOT NULL,
+  units INTEGER NOT NULL CHECK (units > 0),
   distance_km REAL NOT NULL,
   eta_min INTEGER NOT NULL,
   shelf_life_on_arrival_days INTEGER NOT NULL,
@@ -205,7 +205,7 @@ CREATE TABLE IF NOT EXISTS hold (
   buyer_node TEXT NOT NULL REFERENCES node(id),
   vendor_node TEXT NOT NULL REFERENCES node(id),
   batch_id TEXT NOT NULL REFERENCES batch(id),
-  units INTEGER NOT NULL,
+  units INTEGER NOT NULL CHECK (units > 0),
   state TEXT NOT NULL CHECK (state IN ('requested', 'held', 'confirmed', 'released', 'expired')),
   reason_ref TEXT NOT NULL,
   created_at TEXT NOT NULL,

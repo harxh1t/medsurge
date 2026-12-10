@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { getRiskMatrix, getStockoutDetail } from "@/lib/db/repo";
+import { resolveViewerSession } from "@/lib/security/session";
 
 export async function GET(req: NextRequest) {
-  const cookieStore = await cookies();
-  const viewerId =
-    req.nextUrl.searchParams.get("viewer") ||
-    cookieStore.get("medsurge_viewer")?.value ||
-    "analyst";
+  const session = await resolveViewerSession(req);
+  const viewerId = session.viewerId;
 
   const itemId = req.nextUrl.searchParams.get("itemId");
   const nodeId = req.nextUrl.searchParams.get("nodeId") || viewerId;

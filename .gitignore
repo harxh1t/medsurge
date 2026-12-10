@@ -4,7 +4,8 @@ tsconfig.tsbuildinfo
 medsurge.db
 medsurge.db-wal
 medsurge.db-shm
-.env.local
+.env*
+!.env.local.example
 test-results/
 playwright-report/
 *.png

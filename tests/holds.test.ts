@@ -20,21 +20,19 @@ describe("Phase 4 — Concurrency-Safe Holds, Privacy Scoping & NL Query", () =>
   it("rejects a hold exceeding available stock", () => {
     const db = getDb();
     const row = db
-      .prepare("SELECT node_id, batch_id, on_hand FROM stock WHERE on_hand > 0 LIMIT 1")
+      .prepare("SELECT node_id, batch_id, on_hand FROM stock WHERE on_hand BETWEEN 1 AND 30 LIMIT 1")
       .get() as { node_id: string; batch_id: string; on_hand: number };
 
     const res = createHold({
       buyerNode: "ret-yelahanka",
       vendorNode: row.node_id,
       batchId: row.batch_id,
-      units: Math.min(50, row.on_hand + 10),
+      units: row.on_hand + 10,
       reasonRef: "TEST-EXCEED",
     });
 
-    if (row.on_hand < 50) {
-      expect(res.ok).toBe(false);
-      expect(res.error).toContain("Insufficient available stock");
-    }
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain("Insufficient available stock");
   });
 
   it("allows exactly one of two concurrent holds competing for the same batch", async () => {
@@ -85,7 +83,7 @@ describe("Phase 4 — Concurrency-Safe Holds, Privacy Scoping & NL Query", () =>
 
     // Release test hold and restore
     if (successes[0].holdId) {
-      releaseHold(successes[0].holdId, "system");
+      releaseHold(successes[0].holdId, "analyst", true);
     }
     db.prepare("UPDATE stock SET on_hand = ?, held = 0 WHERE node_id = ? AND batch_id = ?").run(
       row.on_hand,

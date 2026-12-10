@@ -1,30 +1,37 @@
 import { NextResponse } from "next/server";
 import fs from "node:fs";
-import path from "node:path";
-import { getDb } from "@/lib/db/client";
+import { getDb, getDbPath } from "@/lib/db/client";
+import { SEED_VERSION } from "@/lib/config/constants";
 
 export async function GET() {
-  const dbPath = path.join(process.cwd(), "medsurge.db");
-  const dbExists = fs.existsSync(dbPath);
-  const rowCounts: Record<string, number> = {};
+  const dbPath = getDbPath();
+  if (!fs.existsSync(dbPath)) {
+    return NextResponse.json(
+      { status: "unavailable", seedVersion: SEED_VERSION },
+      { status: 503 }
+    );
+  }
 
-  if (dbExists) {
-    try {
-      const db = getDb();
-      for (const t of ["node", "item", "batch", "stock", "sales_weekly", "risk", "transfer_proposal"]) {
-        const r = db.prepare(`SELECT COUNT(*) as c FROM ${t}`).get() as { c: number };
-        rowCounts[t] = r.c;
-      }
-    } catch {
-      // Schema not initialized yet
+  try {
+    const db = getDb();
+    const row = db.prepare("SELECT 1 as ok FROM node LIMIT 1").get() as
+      | { ok: number }
+      | undefined;
+    if (!row) {
+      return NextResponse.json(
+        { status: "unavailable", seedVersion: SEED_VERSION },
+        { status: 503 }
+      );
     }
+  } catch {
+    return NextResponse.json(
+      { status: "unavailable", seedVersion: SEED_VERSION },
+      { status: 503 }
+    );
   }
 
   return NextResponse.json({
     status: "ok",
-    seedVersion: "20261209",
-    dbExists,
-    apiKeyPresent: Boolean(process.env.GOOGLE_AI_STUDIO_API_KEY),
-    rowCounts,
+    seedVersion: SEED_VERSION,
   });
 }

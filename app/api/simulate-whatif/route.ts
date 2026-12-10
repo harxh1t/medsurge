@@ -1,28 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { simulateStockout } from "@/lib/algo/montecarlo";
+import { parseJsonBody } from "@/lib/api/request";
+import { WhatIfSimSchema } from "@/lib/validation/schemas";
+import { MONTE_CARLO_TRIALS } from "@/lib/config/constants";
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json()) as {
-    stock: number;
-    dailyMean: number;
-    residuals: number[];
-    leadSamples: number[];
-    demandDeltaPct: number;
-    leadDeltaDays: number;
-  };
+  const parsed = await parseJsonBody(req, WhatIfSimSchema);
+  if (!parsed.ok) return parsed.response;
 
-  const adjDaily = Math.max(0.05, body.dailyMean * (1 + (body.demandDeltaPct ?? 0) / 100));
-  const adjLeads = (body.leadSamples?.length ? body.leadSamples : [3]).map((l) =>
-    Math.max(1, l + (body.leadDeltaDays ?? 0))
+  const { stock, dailyMean, residuals, leadSamples, demandDeltaPct, leadDeltaDays } =
+    parsed.data;
+
+  const mult = Math.max(0.2, 1 + demandDeltaPct / 100);
+  const adjustedLeads = (leadSamples.length > 0 ? leadSamples : [3]).map((l) =>
+    Math.max(1, l + leadDeltaDays)
   );
 
   const res = simulateStockout(
-    Math.max(0, body.stock ?? 0),
-    adjDaily,
-    body.residuals ?? [0],
-    adjLeads,
-    2000
+    stock,
+    dailyMean * mult,
+    residuals.length > 0 ? residuals : [0],
+    adjustedLeads,
+    MONTE_CARLO_TRIALS
   );
 
-  return NextResponse.json(res);
+  return NextResponse.json({
+    pStockout: res.pStockout,
+    medianDaysOfCover: res.medianDaysOfCover,
+    expectedShortfall: res.expectedShortfallUnits,
+    demandMultiplier: mult,
+    leadDeltaDays,
+  });
 }
