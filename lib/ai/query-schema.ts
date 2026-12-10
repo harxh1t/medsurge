@@ -76,7 +76,7 @@ export async function parseNaturalLanguageQuery(
     try {
       const ai = new GoogleGenAI({ apiKey });
       const res = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: "gemini-3.5-flash-lite",
         contents: `Translate this pharmacy supply question into a JSON object matching { metric: "stockout"|"expiry"|"transfers"|"procurement", criticality?: "V"|"E"|"N", area?: string, itemQuery?: string, maxDaysCover?: number }. Return JSON only.\nQuestion: ${trimmed}`,
         config: {
           temperature: 0,

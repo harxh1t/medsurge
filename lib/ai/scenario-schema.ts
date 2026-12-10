@@ -94,7 +94,7 @@ export async function parseScenarioSentence(
     try {
       const ai = new GoogleGenAI({ apiKey });
       const res = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: "gemini-3.5-flash-lite",
         contents: `Convert this supply-chain scenario into JSON matching { demandMultiplier: number, leadTimeDeltaDays: number, affectedAreas: string[], horizonDays: number }.\nScenario: ${trimmed}`,
         config: { temperature: 0, responseMimeType: "application/json" },
       });

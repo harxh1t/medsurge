@@ -70,7 +70,7 @@ export async function phraseFromFacts(
     try {
       const ai = new GoogleGenAI({ apiKey });
       const res = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: "gemini-3.5-flash-lite",
         contents: `Facts JSON:\n${JSON.stringify(facts)}`,
         config: {
           temperature: 0,
